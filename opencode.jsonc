@@ -228,6 +228,11 @@
       "action": "tool.use",
       "resource": "shell:git push origin HEAD:refs/heads/main",
       "effect": "allow"
+    },
+    {
+      "action": "plugin.use",
+      "resource": "@dietrichgebert/ponytail",
+      "effect": "deny"
     }
   ],
   "agents": {
