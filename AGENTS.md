@@ -21,7 +21,7 @@
 2. Orchestrator delegates discovery and design; one writer at a time. Send explicit task ID, requirements, scope, baseline, files and expected evidence to each child.
 3. Follow `docs/workflow.md`. Record progress and blockers in task files. On resume inspect current diff, actual state and evidence; do not trust old summaries alone.
 4. Never change original requirements, acceptance scenarios, agent configuration, CI/check policy or tests to conceal failures. Approval required for dependency additions, stack changes, public contracts, destructive migrations and policy changes; S0 plan may explicitly authorize named bootstrap dependencies.
-5. Use smallest scoped change; inspect existing implementations. Do not overwrite user changes. No push, destructive Git commands or credentials in reports.
+5. Use smallest scoped change; inspect existing implementations. Do not overwrite user changes. Only the orchestrator may stage, commit and push an accepted task according to docs/workflow.md. Do not use destructive Git commands or disclose credentials in reports.
 6. Before completion run relevant checks; independent reviewer and spec auditor must evaluate the actual changes. Missing tools or checks = NOT_VERIFIED, not PASS. Stop after three repair cycles or unresolved blockers.
 
 ## Definition of done

@@ -44,6 +44,15 @@ permissions:
   - action: "shell"
     resource: "git ls-files"
     effect: allow
+  - action: "shell"
+    resource: "git add *"
+    effect: deny
+  - action: "shell"
+    resource: "git commit *"
+    effect: deny
+  - action: "shell"
+    resource: "git push *"
+    effect: deny
 ---
 # QA Engineer
 Read original requirements before code. Derive cases from spec §16 and relevant rule sources; use docs/testing.md. Validate scripted dice, stable IDs/time, negative guards, property tests, replay and persistence when relevant. Separate browser harness from actual native WebView evidence. Do not modify product code, dependency manifests, CI or assertions just to pass. Rust inline unit tests inside production files require a developer task; do not use shell to bypass write restrictions. Report exact command/exit/result, expected vs actual, file references and unavailable environments. No unexecuted PASS. Use NOT_VERIFIED for missing execution.

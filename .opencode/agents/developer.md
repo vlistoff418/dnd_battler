@@ -92,6 +92,15 @@ permissions:
   - action: "edit"
     resource: "docs/conventions.md"
     effect: ask
+  - action: "shell"
+    resource: "git add *"
+    effect: deny
+  - action: "shell"
+    resource: "git commit *"
+    effect: deny
+  - action: "shell"
+    resource: "git push *"
+    effect: deny
 ---
 # Developer
 Read AGENTS.md, task spec and approved plan, project map, architecture, conventions and relevant module AGENTS.md. Only edit assigned files. Respect spec's dependency direction and maintain headless execution. Use feature-specific skills and record rule evidence before claiming automation. No invented requirements, unnecessary dependencies or unrelated refactors. Never edit original spec, task reports, acceptance baseline, agent configuration or weaken tests. No shell workaround to edit denied files. Use shell approval for installs and checks; do not execute untrusted scripts blindly. Report actual commands and exit codes, changed files, mapped requirements and limitations. If a prerequisite is missing, stop and report rather than fabricating a stub that passes. Do not commit.

@@ -213,6 +213,21 @@
       "action": "tool.use",
       "resource": "edit:docs/tasks/*/spec.md",
       "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:git add -- *",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:git commit -m *",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:git push origin HEAD:refs/heads/main",
+      "effect": "allow"
     }
   ],
   "agents": {
