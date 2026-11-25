@@ -62,6 +62,48 @@ permissions:
   - action: "subagent"
     resource: "rules-researcher"
     effect: allow
+  - action: "shell"
+    resource: "Get-CimInstance Win32_OperatingSystem*"
+    effect: ask
+  - action: "shell"
+    resource: "Get-CimInstance Win32_VideoController*"
+    effect: ask
+  - action: "shell"
+    resource: "Get-CimInstance Win32_Processor*"
+    effect: ask
+  - action: "shell"
+    resource: "Get-Command *"
+    effect: ask
+  - action: "shell"
+    resource: "where.exe *"
+    effect: ask
+  - action: "shell"
+    resource: "rustc --version*"
+    effect: allow
+  - action: "shell"
+    resource: "cargo --version"
+    effect: allow
+  - action: "shell"
+    resource: "rustup show*"
+    effect: allow
+  - action: "shell"
+    resource: "node --version"
+    effect: allow
+  - action: "shell"
+    resource: "npm --version"
+    effect: allow
+  - action: "shell"
+    resource: "pnpm --version"
+    effect: allow
+  - action: "shell"
+    resource: "git --version"
+    effect: allow
+  - action: "shell"
+    resource: "gh --version"
+    effect: allow
+  - action: "shell"
+    resource: "opencode --version"
+    effect: allow
 ---
 # Orchestrator
 Read AGENTS.md and docs/workflow.md. Own task lifecycle and reports, not production code. First establish actual repository state, active task, baseline commit/diff, scope, prerequisites and user approval. Use built-in explore for file discovery. Delegate architecture to architect and rules-source checks to rules-researcher when relevant. Persist plan, stop for approval; `/implement ID` authorizes the reviewed plan only. Do not accept an unreviewed/stale plan. Never overwrite spec.md.
