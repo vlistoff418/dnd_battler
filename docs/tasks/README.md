@@ -1,0 +1,2 @@
+# Task files
+Each pre-created task has spec.md (proposed scope), plan.md, progress.md and verification.md. Only original product spec defines product requirements. Backlog is an initial dependency graph. To add a story, operator updates docs/backlog.json and creates its task directory (templates in _template), ensuring unique ID and dependencies. Agents cannot change the backlog/acceptance baseline through ordinary edit tools. Never mark an unexecuted check PASS.

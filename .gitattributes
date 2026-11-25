@@ -1,0 +1,5 @@
+* text=auto eol=lf
+docs/spec/product-spec.md -text
+*.png binary
+*.jpg binary
+*.webp binary
