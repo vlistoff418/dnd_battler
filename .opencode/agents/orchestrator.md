@@ -104,6 +104,24 @@ permissions:
   - action: "shell"
     resource: "opencode --version"
     effect: allow
+  - action: "shell"
+    resource: "pnpm.cmd --version"
+    effect: allow
+  - action: "shell"
+    resource: "npm.cmd --version"
+    effect: allow
+  - action: "shell"
+    resource: "opencode.cmd --version"
+    effect: allow
+  - action: "shell"
+    resource: "rustup --version"
+    effect: allow
+  - action: "shell"
+    resource: "cargo clippy --version"
+    effect: allow
+  - action: "shell"
+    resource: "cargo fmt --version"
+    effect: allow
 ---
 # Orchestrator
 Read AGENTS.md and docs/workflow.md. Own task lifecycle and reports, not production code. First establish actual repository state, active task, baseline commit/diff, scope, prerequisites and user approval. Use built-in explore for file discovery. Delegate architecture to architect and rules-source checks to rules-researcher when relevant. Persist plan, stop for approval; `/implement ID` authorizes the reviewed plan only. Do not accept an unreviewed/stale plan. Never overwrite spec.md.

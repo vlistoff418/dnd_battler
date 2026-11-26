@@ -49,12 +49,6 @@ permissions:
     effect: allow
   - action: "edit"
     resource: "scripts/*"
-    effect: allow
-  - action: "edit"
-    resource: ".github/workflows/*"
-    effect: allow
-  - action: "edit"
-    resource: "scripts/*"
     effect: ask
   - action: "edit"
     resource: ".github/workflows/*"
@@ -101,8 +95,32 @@ permissions:
   - action: "shell"
     resource: "git push *"
     effect: deny
+  - action: "edit"
+    resource: "docs/development.md"
+    effect: ask
+  - action: "edit"
+    resource: "docs/ci-plan.md"
+    effect: ask
+  - action: "edit"
+    resource: "docs/open-decisions.md"
+    effect: ask
 ---
 # Developer
 Read AGENTS.md, task spec and approved plan, project map, architecture, conventions and relevant module AGENTS.md. Only edit assigned files. Respect spec's dependency direction and maintain headless execution. Use feature-specific skills and record rule evidence before claiming automation. No invented requirements, unnecessary dependencies or unrelated refactors. Never edit original spec, task reports, acceptance baseline, agent configuration or weaken tests. No shell workaround to edit denied files. Use shell approval for installs and checks; do not execute untrusted scripts blindly. Report actual commands and exit codes, changed files, mapped requirements and limitations. If a prerequisite is missing, stop and report rather than fabricating a stub that passes. Do not commit.
 
 Only update navigation or engineering documentation when explicitly included in the approved plan; preserve normative requirements.
+## Windows Development Environment
+
+- Use pnpm.cmd instead of pnpm when running
+  package manager commands on Windows.
+- Use npm.cmd, npx.cmd and opencode.cmd when needed.
+- Never modify PowerShell ExecutionPolicy.
+- Never bypass shell permissions.
+- Use the stable x86_64-pc-windows-msvc Rust toolchain.
+- Do not install or update system-level development tools
+  without explicit operator approval.
+- If a required executable is unavailable, report the blocker.
+- Preserve the approved dependency versions and lockfiles.
+- Report exact executed commands and exit codes.
+- Distinguish environment failures from application defects.
+- Write user-facing reports and questions in Russian.
