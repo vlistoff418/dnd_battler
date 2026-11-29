@@ -20,7 +20,7 @@
   ],
   "compress": {
     "mode": "range",
-    "permission": "ask",
+    "permission": "allow",
     "protectUserMessages": true,
     "protectedTools": [
       "write",
