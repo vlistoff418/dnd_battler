@@ -1,0 +1,249 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RecordedRoll",
+  "type": "object",
+  "properties": {
+    "faces": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        }
+      }
+    },
+    "method": {
+      "$ref": "#/$defs/RollMethod"
+    },
+    "naturalFace": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint16",
+      "maximum": 65535,
+      "minimum": 0
+    },
+    "outcome": {
+      "$ref": "#/$defs/RollOutcome"
+    },
+    "policyOverride": {
+      "type": "boolean"
+    },
+    "request": {
+      "$ref": "#/$defs/RollRequest"
+    },
+    "selectedD20": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint16",
+      "maximum": 65535,
+      "minimum": 0
+    },
+    "total": {
+      "type": "integer",
+      "format": "int32"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "request",
+    "faces",
+    "total",
+    "method",
+    "outcome",
+    "policyOverride"
+  ],
+  "$defs": {
+    "AdvantageMode": {
+      "type": "string",
+      "enum": [
+        "normal",
+        "advantage",
+        "disadvantage"
+      ]
+    },
+    "DiceGroup": {
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sides": {
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "sides",
+        "count"
+      ]
+    },
+    "ParticipantId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1
+    },
+    "RollContextId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1
+    },
+    "RollKind": {
+      "type": "string",
+      "enum": [
+        "initiative",
+        "attack",
+        "save",
+        "check",
+        "damage",
+        "heal",
+        "concentration",
+        "deathSave",
+        "recharge",
+        "custom"
+      ]
+    },
+    "RollMethod": {
+      "type": "string",
+      "enum": [
+        "auto",
+        "manualFaces",
+        "manualTotal"
+      ]
+    },
+    "RollModifier": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "value": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "label"
+      ]
+    },
+    "RollOutcome": {
+      "type": "object",
+      "properties": {
+        "critical": {
+          "type": "boolean"
+        },
+        "success": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "critical"
+      ]
+    },
+    "RollRequest": {
+      "type": "object",
+      "properties": {
+        "advantage": {
+          "$ref": "#/$defs/AdvantageMode"
+        },
+        "contextId": {
+          "$ref": "#/$defs/RollContextId"
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DiceGroup"
+          }
+        },
+        "id": {
+          "$ref": "#/$defs/RollRequestId"
+        },
+        "kind": {
+          "$ref": "#/$defs/RollKind"
+        },
+        "modifiers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RollModifier"
+          }
+        },
+        "participantId": {
+          "$ref": "#/$defs/ParticipantId"
+        },
+        "requiresNaturalFace": {
+          "type": "boolean"
+        },
+        "subjects": {
+          "description": "Additional subjects share one recorded roll, used only for identical grouped monsters.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ParticipantId"
+          }
+        },
+        "targetNumber": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int32"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "contextId",
+        "participantId",
+        "subjects",
+        "kind",
+        "groups",
+        "modifiers",
+        "advantage",
+        "requiresNaturalFace"
+      ]
+    },
+    "RollRequestId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1
+    },
+    "RuleId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1
+    }
+  }
+}

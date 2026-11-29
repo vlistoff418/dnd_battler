@@ -60,6 +60,11 @@
             "$ref": "#/$defs/ActionGrant"
           }
         },
+        "actionsRemaining": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
         "bonusActionAvailable": {
           "type": "boolean"
         },
@@ -77,6 +82,7 @@
       },
       "additionalProperties": false,
       "required": [
+        "actionsRemaining",
         "actionGrants",
         "bonusActionAvailable",
         "reactionAvailable",
@@ -127,6 +133,14 @@
         "restrictions"
       ]
     },
+    "AdvantageMode": {
+      "type": "string",
+      "enum": [
+        "normal",
+        "advantage",
+        "disadvantage"
+      ]
+    },
     "ChoiceId": {
       "type": "string",
       "maxLength": 128,
@@ -163,6 +177,124 @@
           "additionalProperties": false,
           "required": [
             "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "setSurprised"
+            },
+            "participant": {
+              "$ref": "#/$defs/ParticipantId"
+            },
+            "surprised": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "participant",
+            "surprised"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "requestInitiativeRoll"
+            },
+            "participants": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ParticipantId"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "participants"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "startEncounter"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "requestRoll"
+            },
+            "roll": {
+              "$ref": "#/$defs/RollRequestInput"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "roll"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "submitRoll"
+            },
+            "submission": {
+              "$ref": "#/$defs/RollSubmission"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "submission"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "endTurn"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "spendReaction"
+            },
+            "participant": {
+              "$ref": "#/$defs/ParticipantId"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "participant"
           ]
         },
         {
@@ -304,6 +436,14 @@
         "source"
       ]
     },
+    "ConfirmedOutcome": {
+      "type": "string",
+      "enum": [
+        "success",
+        "failure",
+        "critical"
+      ]
+    },
     "ControllerId": {
       "type": "string",
       "maxLength": 128,
@@ -367,6 +507,26 @@
           "required": [
             "kind"
           ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "initiativeOrder"
+            },
+            "order": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ParticipantId"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "order"
+          ]
         }
       ]
     },
@@ -379,6 +539,34 @@
       "type": "string",
       "maxLength": 128,
       "minLength": 1
+    },
+    "DiceGroup": {
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sides": {
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "sides",
+        "count"
+      ]
     },
     "EffectId": {
       "type": "string",
@@ -450,6 +638,9 @@
             "$ref": "#/$defs/ResourceState"
           }
         },
+        "surprised": {
+          "type": "boolean"
+        },
         "token": {
           "$ref": "#/$defs/TokenAppearance"
         }
@@ -464,6 +655,7 @@
         "resources",
         "economy",
         "lifeState",
+        "surprised",
         "token"
       ]
     },
@@ -620,6 +812,198 @@
       "required": [
         "current",
         "maximum"
+      ]
+    },
+    "RollKind": {
+      "type": "string",
+      "enum": [
+        "initiative",
+        "attack",
+        "save",
+        "check",
+        "damage",
+        "heal",
+        "concentration",
+        "deathSave",
+        "recharge",
+        "custom"
+      ]
+    },
+    "RollModifier": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "value": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "label"
+      ]
+    },
+    "RollRequestId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1
+    },
+    "RollRequestInput": {
+      "type": "object",
+      "properties": {
+        "advantage": {
+          "$ref": "#/$defs/AdvantageMode"
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DiceGroup"
+          }
+        },
+        "kind": {
+          "$ref": "#/$defs/RollKind"
+        },
+        "modifiers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RollModifier"
+          }
+        },
+        "participantId": {
+          "$ref": "#/$defs/ParticipantId"
+        },
+        "requiresNaturalFace": {
+          "type": "boolean"
+        },
+        "targetNumber": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int32"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "participantId",
+        "kind",
+        "groups",
+        "modifiers",
+        "advantage",
+        "requiresNaturalFace"
+      ]
+    },
+    "RollSubmission": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "type": "string",
+              "const": "auto"
+            },
+            "request": {
+              "$ref": "#/$defs/RollRequestId"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "mode",
+            "request"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "faces": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "uint16",
+                  "maximum": 65535,
+                  "minimum": 0
+                }
+              }
+            },
+            "mode": {
+              "type": "string",
+              "const": "manualFaces"
+            },
+            "policyOverride": {
+              "type": "boolean"
+            },
+            "request": {
+              "$ref": "#/$defs/RollRequestId"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "mode",
+            "request",
+            "faces",
+            "policyOverride"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "confirmedOutcome": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ConfirmedOutcome"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "mode": {
+              "type": "string",
+              "const": "manualTotal"
+            },
+            "naturalFace": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0
+            },
+            "policyOverride": {
+              "type": "boolean"
+            },
+            "request": {
+              "$ref": "#/$defs/RollRequestId"
+            },
+            "total": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "mode",
+            "request",
+            "total",
+            "policyOverride"
+          ]
+        }
       ]
     },
     "RuleId": {

@@ -19,6 +19,13 @@ pub struct ActionQuery {
 pub enum ActionCommandKind {
     AddParticipant,
     BeginInitiativeSetup,
+    SetSurprised,
+    RequestInitiativeRoll,
+    StartEncounter,
+    RequestRoll,
+    SubmitRoll,
+    EndTurn,
+    SpendReaction,
     Pause,
     Resume,
     Finish,
@@ -135,12 +142,48 @@ pub(crate) fn legal_actions(state: &EncounterState, query: &ActionQuery) -> Acti
             );
             add.selection.requires_definition = true;
             actions.push(add);
+            let mut surprise = ActionOption::new(
+                ActionCommandKind::SetSurprised,
+                ActionAvailability::RequiresSelection,
+            );
+            surprise.selection.requires_target = true;
+            actions.push(surprise);
             actions.push(ActionOption::new(
                 ActionCommandKind::BeginInitiativeSetup,
                 ActionAvailability::Available,
             ));
         }
-        ScenePhase::InitiativeSetup => {}
+        ScenePhase::InitiativeSetup { resolution } => match resolution {
+            ResolutionState::AwaitCommand => {
+                let mut surprise = ActionOption::new(
+                    ActionCommandKind::SetSurprised,
+                    ActionAvailability::RequiresSelection,
+                );
+                surprise.selection.requires_target = true;
+                actions.push(surprise);
+                let mut initiative = ActionOption::new(
+                    ActionCommandKind::RequestInitiativeRoll,
+                    ActionAvailability::RequiresSelection,
+                );
+                initiative.selection.requires_target = true;
+                actions.push(initiative);
+                actions.push(ActionOption::new(
+                    ActionCommandKind::StartEncounter,
+                    ActionAvailability::Available,
+                ));
+            }
+            ResolutionState::AwaitRoll { .. } => actions.push(ActionOption::new(
+                ActionCommandKind::SubmitRoll,
+                ActionAvailability::RequiresSelection,
+            )),
+            ResolutionState::AwaitDecision { .. } | ResolutionState::AwaitReaction { .. } => {
+                actions.push(ActionOption::new(
+                    ActionCommandKind::ResolveDecision,
+                    ActionAvailability::RequiresSelection,
+                ));
+            }
+            _ => {}
+        },
         ScenePhase::Active { resolution } => {
             actions.push(ActionOption::new(
                 ActionCommandKind::Pause,
@@ -152,6 +195,43 @@ pub(crate) fn legal_actions(state: &EncounterState, query: &ActionQuery) -> Acti
             );
             ruling.selection.requires_target = true;
             actions.push(ruling);
+            match resolution {
+                ResolutionState::AwaitCommand => {
+                    if let Some(turn) = state.active_turn() {
+                        if query.actor.as_ref() == Some(&turn.participant) {
+                            let mut request_roll = ActionOption::new(
+                                ActionCommandKind::RequestRoll,
+                                ActionAvailability::RequiresSelection,
+                            );
+                            request_roll.selection.requires_actor = true;
+                            actions.push(request_roll);
+                            actions.push(ActionOption::new(
+                                ActionCommandKind::EndTurn,
+                                ActionAvailability::Available,
+                            ));
+                        }
+                        if query.actor.as_ref() == Some(&turn.participant)
+                            || query.actor.as_ref().is_some_and(|actor| {
+                                state.participant(actor).is_some_and(|participant| {
+                                    participant.economy.reaction_available
+                                })
+                            })
+                        {
+                            let mut reaction = ActionOption::new(
+                                ActionCommandKind::SpendReaction,
+                                ActionAvailability::RequiresSelection,
+                            );
+                            reaction.selection.requires_actor = true;
+                            actions.push(reaction);
+                        }
+                    }
+                }
+                ResolutionState::AwaitRoll { .. } => actions.push(ActionOption::new(
+                    ActionCommandKind::SubmitRoll,
+                    ActionAvailability::RequiresSelection,
+                )),
+                _ => {}
+            }
             if matches!(
                 resolution,
                 ResolutionState::AwaitDecision { .. } | ResolutionState::AwaitReaction { .. }

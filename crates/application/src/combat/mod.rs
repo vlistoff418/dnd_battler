@@ -1,8 +1,10 @@
+mod dice_policy;
 mod gateway;
 mod policy;
 mod ports;
 mod query;
 
+pub use dice_policy::{RollMode, RollPolicy};
 pub use gateway::CombatGateway;
 pub use policy::{
     AuthorizationError, ControllerKind, ControllerPolicy, ControllerRights, Permission,

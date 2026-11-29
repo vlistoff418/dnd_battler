@@ -13,7 +13,7 @@ use encounter_forge_application::combat::{
 use encounter_forge_combat_engine::{
     COMBAT_CONTRACT_VERSION, CombatCommand, CombatSnapshot, CommandEnvelope, CommandOutcome,
     CommandSource, DecisionContext, ENCOUNTER_SCHEMA_VERSION, EVENT_SCHEMA_VERSION, EncounterState,
-    EventIdFactory,
+    EventIdFactory, RecordedRoll, RollRequest,
 };
 use encounter_forge_domain::{
     CommandId, ControllerId, CorrelationId, EncounterId, EventId, EventSequence, Revision,
@@ -83,6 +83,8 @@ fn generated_artifacts() -> Result<Vec<Artifact>, String> {
         schema::<CommandOutcome>("packages/contracts/combat/v1/CommandOutcome.schema.json")?,
         schema::<CombatSnapshot>("packages/contracts/combat/v1/CombatSnapshot.schema.json")?,
         schema::<DecisionContext>("packages/contracts/combat/v1/DecisionContext.schema.json")?,
+        schema::<RollRequest>("packages/contracts/combat/v1/RollRequest.schema.json")?,
+        schema::<RecordedRoll>("packages/contracts/combat/v1/RecordedRoll.schema.json")?,
         schema::<ActionOptions>("packages/contracts/combat/v1/ActionOptions.schema.json")?,
         schema::<MovementOptions>("packages/contracts/combat/v1/MovementOptions.schema.json")?,
         schema::<TargetOptions>("packages/contracts/combat/v1/TargetOptions.schema.json")?,
@@ -110,6 +112,8 @@ fn generated_artifacts() -> Result<Vec<Artifact>, String> {
                     "packages/contracts/combat/v1/CommandOutcome.schema.json",
                     "packages/contracts/combat/v1/CombatSnapshot.schema.json",
                     "packages/contracts/combat/v1/DecisionContext.schema.json",
+                    "packages/contracts/combat/v1/RollRequest.schema.json",
+                    "packages/contracts/combat/v1/RecordedRoll.schema.json",
                     "packages/contracts/combat/v1/ActionOptions.schema.json",
                     "packages/contracts/combat/v1/MovementOptions.schema.json",
                     "packages/contracts/combat/v1/TargetOptions.schema.json",

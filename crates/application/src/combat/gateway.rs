@@ -1,10 +1,11 @@
 use encounter_forge_combat_engine::{
-    CombatSnapshot, CommandEnvelope, CommandOutcome, DecisionContext, EncounterState,
-    EventIdFactory, ExecuteError, RejectionCode, execute,
+    CombatCommand, CombatSnapshot, CommandEnvelope, CommandOutcome, DecisionContext, DiceProvider,
+    EncounterState, EventIdFactory, ExecuteError, NoAutoDice, RejectionCode, execute_with_dice,
 };
 use encounter_forge_domain::{DecisionId, EncounterId};
 use sha2::{Digest, Sha256};
 
+use super::dice_policy::RollPolicy;
 use super::policy::required_permission;
 use super::query::{legal_actions, unsupported_movement, unsupported_targets};
 use super::{
@@ -20,6 +21,8 @@ pub struct CombatGateway<R, P, I> {
     repository: R,
     policy: P,
     event_ids: I,
+    dice: Box<dyn DiceProvider>,
+    roll_policy: RollPolicy,
 }
 
 impl<R, P, I> CombatGateway<R, P, I> {
@@ -28,7 +31,22 @@ impl<R, P, I> CombatGateway<R, P, I> {
             repository,
             policy,
             event_ids,
+            dice: Box::<NoAutoDice>::default(),
+            roll_policy: RollPolicy::default(),
         }
+    }
+
+    pub fn with_dice_provider<D>(mut self, dice: D) -> Self
+    where
+        D: DiceProvider + 'static,
+    {
+        self.dice = Box::new(dice);
+        self
+    }
+
+    pub fn with_roll_policy(mut self, roll_policy: RollPolicy) -> Self {
+        self.roll_policy = roll_policy;
+        self
     }
 
     pub fn repository(&self) -> &R {
@@ -117,10 +135,17 @@ where
         match command {
             ActionCommandKind::AddParticipant
             | ActionCommandKind::BeginInitiativeSetup
+            | ActionCommandKind::SetSurprised
+            | ActionCommandKind::RequestInitiativeRoll
+            | ActionCommandKind::StartEncounter
             | ActionCommandKind::Pause
             | ActionCommandKind::Resume
             | ActionCommandKind::Finish => Permission::ManageEncounter,
-            ActionCommandKind::ResolveDecision => Permission::ControlParticipant,
+            ActionCommandKind::ResolveDecision
+            | ActionCommandKind::RequestRoll
+            | ActionCommandKind::SubmitRoll
+            | ActionCommandKind::EndTurn
+            | ActionCommandKind::SpendReaction => Permission::ControlParticipant,
             ActionCommandKind::ApplyRuling => Permission::ApplyRuling,
         }
     }
@@ -168,7 +193,26 @@ where
             );
         }
 
-        let execution = match execute(&record.state, &command, &mut self.event_ids) {
+        if let CombatCommand::SubmitRoll { submission } = &command.payload
+            && let Some(request) = record
+                .state
+                .current_pending()
+                .and_then(|pending| pending.roll_request.as_ref())
+            && !self.roll_policy.allows(request, submission)
+        {
+            return Self::rejected(
+                RejectionCode::RollPolicyDenied,
+                "roll submission mode is not allowed by the configured roll policy",
+                &record.state,
+            );
+        }
+
+        let execution = match execute_with_dice(
+            &record.state,
+            &command,
+            &mut self.event_ids,
+            self.dice.as_mut(),
+        ) {
             Ok(execution) => execution,
             Err(ExecuteError::Rejected(rejection)) => {
                 return Self::rejected(rejection.code, rejection.details, &record.state);

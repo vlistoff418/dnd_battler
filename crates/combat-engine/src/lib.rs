@@ -4,7 +4,9 @@
 //! Event IDs are supplied through a port, and replay applies recorded facts only.
 
 mod contract;
+mod dice;
 mod engine;
 
 pub use contract::*;
+pub use dice::*;
 pub use engine::*;

@@ -8,15 +8,22 @@
   "revision": 1,
   "lastSequence": 1,
   "phase": {
-    "kind": "initiativeSetup"
+    "kind": "initiativeSetup",
+    "resolution": {
+      "state": "awaitCommand"
+    }
   },
   "participants": [],
   "definitions": [],
   "effects": [],
   "pending": [],
+  "rollResults": [],
+  "initiative": [],
+  "turnOrder": [],
+  "activeTurn": null,
   "gameTime": {
     "round": 0,
     "turn": null
   },
-  "canonicalHash": "693700911c99d253bd836ec2d9aa48f2fc232d22ceddb4a171817d04c3a81df6"
+  "canonicalHash": "58e15c5c0c958b6a0a335d6be9c3bcba20043089eae6e3e9d4615d8c3526f04c"
 }

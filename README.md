@@ -2,7 +2,7 @@
 
 Локальный desktop-симулятор боя D&D 5e (2014). Авторитетное ядро Rust, интерфейс React/TypeScript, карта PixiJS/WebGL, Tauri 2 и SQLite. Не требует облака или LLM во время игры.
 
-**Состояние:** S1-001 (domain и versioned command contracts) завершён 29.11.2026. S0-001 принят с ограничениями; ADR-001 принят. Реализованы headless domain, события/replay, revision/idempotency и command gateway с in-memory портом. Кубы, инициатива, ходы, боевые действия и production event store ещё не реализованы. Следующая задача: S1-002. Полный статус и критерии приёмки: [дорожная карта](docs/roadmap.md).
+**Состояние:** S1-002 (dice, initiative и turn machine) завершён 29.11.2026. S0-001 принят с ограничениями; ADR-001 принят. Реализованы headless domain, события/replay, revision/idempotency, command gateway, scripted/auto/manual кубы, инициатива и машина ходов с in-memory портом. Обычные боевые действия, карта и production event store ещё не реализованы. Следующая задача: S2-001. Полный статус и критерии приёмки: [дорожная карта](docs/roadmap.md).
 
 ## Разработка на Windows
 

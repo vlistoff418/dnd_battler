@@ -758,6 +758,7 @@ pub struct ActionGrant {
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ActionEconomyState {
+    pub actions_remaining: u32,
     pub action_grants: Vec<ActionGrant>,
     pub bonus_action_available: bool,
     pub reaction_available: bool,
@@ -793,6 +794,7 @@ pub struct EncounterParticipant {
     pub resources: BTreeMap<ResourceId, ResourceState>,
     pub economy: ActionEconomyState,
     pub life_state: LifeState,
+    pub surprised: bool,
     pub initiative: Option<InitiativeEntryId>,
     pub concentration: Option<ConcentrationLink>,
     pub token: TokenAppearance,

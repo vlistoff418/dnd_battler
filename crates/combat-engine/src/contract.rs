@@ -9,6 +9,8 @@ use encounter_forge_domain::{
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::dice::{RecordedRoll, RollRequestInput, RollSubmission};
+
 pub const COMBAT_CONTRACT_VERSION: u16 = 1;
 pub const ENCOUNTER_SCHEMA_VERSION: u16 = 1;
 pub const EVENT_SCHEMA_VERSION: u16 = 1;
@@ -62,6 +64,24 @@ pub enum CombatCommand {
         participant: Box<EncounterParticipant>,
     },
     BeginInitiativeSetup {},
+    SetSurprised {
+        participant: ParticipantId,
+        surprised: bool,
+    },
+    RequestInitiativeRoll {
+        participants: Vec<ParticipantId>,
+    },
+    StartEncounter {},
+    RequestRoll {
+        roll: RollRequestInput,
+    },
+    SubmitRoll {
+        submission: RollSubmission,
+    },
+    EndTurn {},
+    SpendReaction {
+        participant: ParticipantId,
+    },
     Pause {},
     Resume {},
     Finish {},
@@ -84,7 +104,8 @@ pub enum CombatCommand {
 )]
 pub enum DecisionChoice {
     Selected { choice: ChoiceId },
-    Decline,
+    Decline {},
+    InitiativeOrder { order: Vec<ParticipantId> },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -132,6 +153,26 @@ pub struct GameTime {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct InitiativeEntry {
+    pub id: encounter_forge_domain::InitiativeEntryId,
+    pub participant: ParticipantId,
+    pub total: i32,
+    pub natural_face: Option<u16>,
+    pub roll_request: RollRequestId,
+    pub grouped: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ActiveTurn {
+    pub id: TurnId,
+    pub participant: ParticipantId,
+    pub initiative_entry: encounter_forge_domain::InitiativeEntryId,
+    pub round: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct EventMetadata {
     pub schema_version: u16,
     pub event_id: EventId,
@@ -168,6 +209,31 @@ pub enum EventPayload {
     ScenePhaseChanged {
         from: ScenePhase,
         to: ScenePhase,
+    },
+    ParticipantSurpriseSet {
+        participant: ParticipantId,
+        surprised: bool,
+    },
+    RollResolved {
+        roll: RecordedRoll,
+    },
+    InitiativeRecorded {
+        entry: InitiativeEntry,
+    },
+    EncounterStarted {
+        round: u32,
+        order: Vec<encounter_forge_domain::InitiativeEntryId>,
+    },
+    TurnStarted {
+        turn: ActiveTurn,
+        economy: encounter_forge_domain::ActionEconomyState,
+        surprised: bool,
+    },
+    TurnEnded {
+        turn: ActiveTurn,
+    },
+    ReactionSpent {
+        participant: ParticipantId,
     },
     DecisionOpened {
         pending: PendingResolution,
@@ -217,7 +283,7 @@ pub enum ResolutionState {
 )]
 pub enum ScenePhase {
     Setup,
-    InitiativeSetup,
+    InitiativeSetup { resolution: ResolutionState },
     Active { resolution: ResolutionState },
     Paused { resolution: ResolutionState },
     Finished,
@@ -297,6 +363,7 @@ pub struct PendingResolution {
     pub phase: HandlerPhaseId,
     pub operands: Vec<ContinuationOperand>,
     pub stack: Vec<ContinuationFrame>,
+    pub roll_request: Option<crate::dice::RollRequest>,
     pub decision_kind: Option<DecisionKind>,
     pub allow_decline: bool,
     pub choices: Vec<ChoiceDescriptor>,
@@ -309,12 +376,24 @@ impl PendingResolution {
             return Err("continuation stack exceeds the technical depth limit");
         }
         match &self.id {
-            PendingResolutionId::Roll { .. } => {
+            PendingResolutionId::Roll { request } => {
+                let Some(roll_request) = &self.roll_request else {
+                    return Err("roll continuations require the roll request");
+                };
+                if &roll_request.id != request {
+                    return Err("roll continuation request ID mismatch");
+                }
+                roll_request
+                    .validate()
+                    .map_err(|_| "invalid roll request")?;
                 if self.decision_kind.is_some() || !self.choices.is_empty() {
                     return Err("roll continuations cannot contain decision choices");
                 }
             }
             PendingResolutionId::Decision { .. } | PendingResolutionId::Reaction { .. } => {
+                if self.roll_request.is_some() {
+                    return Err("decision continuations cannot contain a roll request");
+                }
                 if self.decision_kind.is_none() {
                     return Err("decision continuations require a decision kind");
                 }
@@ -397,12 +476,24 @@ pub enum RejectionCode {
     InvalidPhase,
     DuplicateParticipant,
     UnknownDefinition,
+    InvalidDefinition,
     InvalidParticipant,
     DecisionNotPending,
     DecisionActorMismatch,
     InvalidChoice,
     UnknownResource,
     InvalidRuling,
+    InvalidInitiative,
+    TieDecisionRequired,
+    RollNotPending,
+    InvalidRoll,
+    RollInputIncomplete,
+    AutoRollUnavailable,
+    RollPolicyDenied,
+    NotYourTurn,
+    NoPendingResolution,
+    InsufficientResource,
+    RequiresRuling,
     StateOverflow,
 }
 
@@ -431,6 +522,10 @@ pub struct CombatSnapshot {
     pub definitions: Vec<encounter_forge_domain::CreatureDefinition>,
     pub effects: Vec<encounter_forge_domain::EffectInstance>,
     pub pending: Vec<PendingResolution>,
+    pub roll_results: Vec<RecordedRoll>,
+    pub initiative: Vec<InitiativeEntry>,
+    pub turn_order: Vec<encounter_forge_domain::InitiativeEntryId>,
+    pub active_turn: Option<ActiveTurn>,
     pub game_time: GameTime,
     pub canonical_hash: String,
 }

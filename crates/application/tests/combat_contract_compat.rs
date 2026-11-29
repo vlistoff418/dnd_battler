@@ -126,6 +126,8 @@ fn every_generated_schema_and_manifest_is_valid_json_with_the_expected_version()
         "CommandOutcome",
         "CombatSnapshot",
         "DecisionContext",
+        "RollRequest",
+        "RecordedRoll",
         "ActionOptions",
         "MovementOptions",
         "TargetOptions",

@@ -26,7 +26,10 @@
           "kind": "setup"
         },
         "to": {
-          "kind": "initiativeSetup"
+          "kind": "initiativeSetup",
+          "resolution": {
+            "state": "awaitCommand"
+          }
         }
       }
     }

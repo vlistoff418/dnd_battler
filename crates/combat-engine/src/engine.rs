@@ -1,20 +1,25 @@
 use std::collections::BTreeMap;
 
 use encounter_forge_domain::{
-    CommandId, CreatureDefinition, DecisionId, DefinitionId, DefinitionRevision, EffectId,
-    EffectInstance, EncounterId, EncounterParticipant, EventId, EventSequence, ParticipantId,
-    Revision, RulesetRef,
+    CommandId, CreatureDefinition, CreatureDetails, DecisionId, DefinitionId, DefinitionRevision,
+    EffectId, EffectInstance, EncounterId, EncounterParticipant, EventId, EventSequence,
+    InitiativeEntryId, ParticipantId, ProficiencyBonusSource, Revision, RollContextId,
+    RollRequestId, RulesetRef, TurnId,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+mod planner;
+use planner::plan;
+
 use crate::{
-    COMBAT_CONTRACT_VERSION, CombatCommand, CombatEvent, CombatSnapshot, CommandEnvelope,
-    CommandRejection, DecisionChoice, DecisionContext, ENCOUNTER_SCHEMA_VERSION,
-    EVENT_SCHEMA_VERSION, EventMetadata, EventPayload, GameTime, MAX_CONTINUATION_DEPTH,
-    PendingResolution, PendingResolutionId, RejectionCode, ResolutionState, Ruling,
-    RulingOperation, ScenePhase,
+    ActiveTurn, COMBAT_CONTRACT_VERSION, CombatCommand, CombatEvent, CombatSnapshot,
+    CommandEnvelope, CommandRejection, DecisionChoice, DecisionContext, DiceGroup, DiceProvider,
+    ENCOUNTER_SCHEMA_VERSION, EVENT_SCHEMA_VERSION, EventMetadata, EventPayload, GameTime,
+    InitiativeEntry, MAX_CONTINUATION_DEPTH, NoAutoDice, PendingResolution, PendingResolutionId,
+    RecordedRoll, RejectionCode, ResolutionState, RollKind, RollModifier, RollRequest,
+    RollResolutionError, Ruling, RulingOperation, ScenePhase, resolve_roll,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -40,6 +45,11 @@ pub struct EncounterState {
     definitions: BTreeMap<DefinitionId, BTreeMap<DefinitionRevision, CreatureDefinition>>,
     effects: BTreeMap<EffectId, EffectInstance>,
     pending: Vec<PendingResolution>,
+    roll_results: BTreeMap<RollRequestId, RecordedRoll>,
+    initiative: BTreeMap<InitiativeEntryId, InitiativeEntry>,
+    turn_order: Vec<InitiativeEntryId>,
+    active_turn: Option<ActiveTurn>,
+    initiative_tie_order: Vec<ParticipantId>,
     game_time: GameTime,
 }
 
@@ -57,6 +67,11 @@ impl EncounterState {
             definitions: BTreeMap::new(),
             effects: BTreeMap::new(),
             pending: Vec::new(),
+            roll_results: BTreeMap::new(),
+            initiative: BTreeMap::new(),
+            turn_order: Vec::new(),
+            active_turn: None,
+            initiative_tie_order: Vec::new(),
             game_time: GameTime {
                 round: 0,
                 turn: None,
@@ -141,6 +156,22 @@ impl EncounterState {
         self.pending.last()
     }
 
+    pub fn active_turn(&self) -> Option<&ActiveTurn> {
+        self.active_turn.as_ref()
+    }
+
+    pub fn initiative(&self) -> &BTreeMap<InitiativeEntryId, InitiativeEntry> {
+        &self.initiative
+    }
+
+    pub fn turn_order(&self) -> &[InitiativeEntryId] {
+        &self.turn_order
+    }
+
+    pub fn roll_results(&self) -> &BTreeMap<RollRequestId, RecordedRoll> {
+        &self.roll_results
+    }
+
     pub fn definition(&self, participant: &EncounterParticipant) -> Option<&CreatureDefinition> {
         self.definitions
             .get(&participant.definition.id)
@@ -178,6 +209,10 @@ impl EncounterState {
                 .collect(),
             effects: self.effects.values().cloned().collect(),
             pending: self.pending.clone(),
+            roll_results: self.roll_results.values().cloned().collect(),
+            initiative: self.initiative.values().cloned().collect(),
+            turn_order: self.turn_order.clone(),
+            active_turn: self.active_turn.clone(),
             game_time: self.game_time.clone(),
             canonical_hash: self.canonical_hash()?,
         })
@@ -241,8 +276,8 @@ impl EncounterState {
 
     fn validate_transition(from: &ScenePhase, to: &ScenePhase) -> bool {
         match (from, to) {
-            (ScenePhase::Setup, ScenePhase::InitiativeSetup)
-            | (ScenePhase::InitiativeSetup, ScenePhase::Active { .. })
+            (ScenePhase::Setup, ScenePhase::InitiativeSetup { .. })
+            | (ScenePhase::InitiativeSetup { .. }, ScenePhase::Active { .. })
             | (ScenePhase::Active { .. }, ScenePhase::Finished)
             | (ScenePhase::Paused { .. }, ScenePhase::Finished) => true,
             (
@@ -328,6 +363,19 @@ pub fn execute<F>(
 where
     F: EventIdFactory,
 {
+    let mut dice = NoAutoDice;
+    execute_with_dice(current, command, ids, &mut dice)
+}
+
+pub fn execute_with_dice<F>(
+    current: &EncounterState,
+    command: &CommandEnvelope,
+    ids: &mut F,
+    dice: &mut dyn DiceProvider,
+) -> Result<Execution, ExecuteError<F::Error>>
+where
+    F: EventIdFactory,
+{
     if command.contract_version != COMBAT_CONTRACT_VERSION {
         return Err(rejection(
             RejectionCode::UnsupportedContractVersion,
@@ -349,7 +397,7 @@ where
         ));
     }
 
-    let planned = plan(current, command).map_err(ExecuteError::Rejected)?;
+    let planned = plan(current, command, dice).map_err(ExecuteError::Rejected)?;
     let mut state = current.clone();
     let revision = state
         .revision
@@ -391,207 +439,8 @@ where
     Ok(Execution { state, events })
 }
 
-fn plan(
-    current: &EncounterState,
-    command: &CommandEnvelope,
-) -> Result<Vec<EventPayload>, CommandRejection> {
-    let event = match &command.payload {
-        CombatCommand::AddParticipant { participant } => {
-            if current.phase != ScenePhase::Setup {
-                return Err(rejection_inner(
-                    RejectionCode::InvalidPhase,
-                    "participants can only be added during Setup",
-                ));
-            }
-            if current.participants.contains_key(&participant.id) {
-                return Err(rejection_inner(
-                    RejectionCode::DuplicateParticipant,
-                    "participant ID already exists",
-                ));
-            }
-            participant.validate().map_err(|_| {
-                rejection_inner(RejectionCode::InvalidParticipant, "invalid participant")
-            })?;
-            let definition = current
-                .definitions
-                .get(&participant.definition.id)
-                .and_then(|versions| versions.get(&participant.definition.revision))
-                .ok_or_else(|| {
-                    rejection_inner(
-                        RejectionCode::UnknownDefinition,
-                        "participant definition revision is not pinned",
-                    )
-                })?;
-            if participant.definition != definition.versioned_ref() {
-                return Err(rejection_inner(
-                    RejectionCode::UnknownDefinition,
-                    "participant definition reference does not match",
-                ));
-            }
-            EventPayload::ParticipantAdded {
-                participant: participant.clone(),
-            }
-        }
-        CombatCommand::BeginInitiativeSetup {} => {
-            if current.phase != ScenePhase::Setup {
-                return Err(rejection_inner(
-                    RejectionCode::InvalidPhase,
-                    "initiative setup requires Setup",
-                ));
-            }
-            EventPayload::ScenePhaseChanged {
-                from: ScenePhase::Setup,
-                to: ScenePhase::InitiativeSetup,
-            }
-        }
-        CombatCommand::Pause {} => match current.phase() {
-            ScenePhase::Active { resolution } => EventPayload::ScenePhaseChanged {
-                from: current.phase.clone(),
-                to: ScenePhase::Paused {
-                    resolution: resolution.clone(),
-                },
-            },
-            _ => {
-                return Err(rejection_inner(
-                    RejectionCode::InvalidPhase,
-                    "pause requires an active encounter",
-                ));
-            }
-        },
-        CombatCommand::Resume {} => match current.phase() {
-            ScenePhase::Paused { resolution } => EventPayload::ScenePhaseChanged {
-                from: current.phase.clone(),
-                to: ScenePhase::Active {
-                    resolution: resolution.clone(),
-                },
-            },
-            _ => {
-                return Err(rejection_inner(
-                    RejectionCode::InvalidPhase,
-                    "resume requires a paused encounter",
-                ));
-            }
-        },
-        CombatCommand::Finish {} => match current.phase() {
-            ScenePhase::Active { .. } | ScenePhase::Paused { .. } => {
-                EventPayload::ScenePhaseChanged {
-                    from: current.phase.clone(),
-                    to: ScenePhase::Finished,
-                }
-            }
-            _ => {
-                return Err(rejection_inner(
-                    RejectionCode::InvalidPhase,
-                    "finish requires an active or paused encounter",
-                ));
-            }
-        },
-        CombatCommand::ResolveDecision { decision, choice } => {
-            let ScenePhase::Active { resolution } = current.phase() else {
-                return Err(rejection_inner(
-                    RejectionCode::InvalidPhase,
-                    "decisions can only be resolved in an active encounter",
-                ));
-            };
-            let pending = current.current_pending().ok_or_else(|| {
-                rejection_inner(RejectionCode::DecisionNotPending, "no pending decision")
-            })?;
-            if pending.decision_id() != Some(decision) || pending.resolution_state() != *resolution
-            {
-                return Err(rejection_inner(
-                    RejectionCode::DecisionNotPending,
-                    "decision is closed, stale, or not at the top of the continuation stack",
-                ));
-            }
-            if command.actor.as_ref() != Some(&pending.actor) {
-                return Err(rejection_inner(
-                    RejectionCode::DecisionActorMismatch,
-                    "decision actor does not own this pending decision",
-                ));
-            }
-            match choice {
-                DecisionChoice::Selected { choice } => {
-                    let descriptor = pending
-                        .choices
-                        .iter()
-                        .find(|candidate| &candidate.id == choice)
-                        .ok_or_else(|| {
-                            rejection_inner(RejectionCode::InvalidChoice, "unknown choice ID")
-                        })?;
-                    if !descriptor.available {
-                        return Err(rejection_inner(
-                            RejectionCode::InvalidChoice,
-                            "choice is unavailable",
-                        ));
-                    }
-                }
-                DecisionChoice::Decline if !pending.allow_decline => {
-                    return Err(rejection_inner(
-                        RejectionCode::InvalidChoice,
-                        "this decision cannot be declined",
-                    ));
-                }
-                DecisionChoice::Decline => {}
-            }
-            EventPayload::DecisionResolved {
-                decision: decision.clone(),
-                choice: choice.clone(),
-            }
-        }
-        CombatCommand::ApplyRuling { ruling } => {
-            if current.phase == ScenePhase::Finished {
-                return Err(rejection_inner(
-                    RejectionCode::InvalidPhase,
-                    "finished encounters are read-only",
-                ));
-            }
-            if ruling.reason.trim().is_empty() || ruling.reason.chars().count() > 4096 {
-                return Err(rejection_inner(
-                    RejectionCode::InvalidRuling,
-                    "ruling reason must contain 1 to 4096 Unicode characters",
-                ));
-            }
-            let target = current
-                .participants
-                .get(ruling.operation.participant())
-                .ok_or_else(|| {
-                    rejection_inner(
-                        RejectionCode::UnknownActor,
-                        "ruling target is not a participant",
-                    )
-                })?;
-            match &ruling.operation {
-                RulingOperation::SetCurrentHitPoints { value, .. } => {
-                    let mut candidate = target.hp.clone();
-                    candidate.set_current(*value).map_err(|_| {
-                        rejection_inner(RejectionCode::InvalidRuling, "invalid HP ruling")
-                    })?;
-                }
-                RulingOperation::SetResourceCharges {
-                    resource, value, ..
-                } => {
-                    let mut candidate = *target.resources.get(resource).ok_or_else(|| {
-                        rejection_inner(RejectionCode::UnknownResource, "unknown resource ID")
-                    })?;
-                    candidate.set_current(*value).map_err(|_| {
-                        rejection_inner(RejectionCode::InvalidRuling, "invalid resource ruling")
-                    })?;
-                }
-            }
-            EventPayload::RulingApplied {
-                ruling: ruling.clone(),
-            }
-        }
-    };
-    Ok(vec![event])
-}
-
 fn rejection<E>(code: RejectionCode, details: &'static str) -> ExecuteError<E> {
     ExecuteError::Rejected(CommandRejection::new(code, details))
-}
-
-fn rejection_inner(code: RejectionCode, details: &'static str) -> CommandRejection {
-    CommandRejection::new(code, details)
 }
 
 fn event_target(event: &EventPayload) -> Option<ParticipantId> {
@@ -601,7 +450,16 @@ fn event_target(event: &EventPayload) -> Option<ParticipantId> {
             Some(pending.actor.clone())
         }
         EventPayload::RulingApplied { ruling } => Some(ruling.operation.participant().clone()),
-        EventPayload::ScenePhaseChanged { .. } | EventPayload::DecisionResolved { .. } => None,
+        EventPayload::ParticipantSurpriseSet { participant, .. }
+        | EventPayload::ReactionSpent { participant } => Some(participant.clone()),
+        EventPayload::RollResolved { roll } => Some(roll.request.participant_id.clone()),
+        EventPayload::InitiativeRecorded { entry } => Some(entry.participant.clone()),
+        EventPayload::TurnStarted { turn, .. } | EventPayload::TurnEnded { turn } => {
+            Some(turn.participant.clone())
+        }
+        EventPayload::ScenePhaseChanged { .. }
+        | EventPayload::DecisionResolved { .. }
+        | EventPayload::EncounterStarted { .. } => None,
     }
 }
 
@@ -654,10 +512,211 @@ pub fn reduce(state: &mut EncounterState, event: CombatEvent) -> Result<(), Stat
             }
             candidate.phase = to.clone();
         }
-        EventPayload::DecisionOpened { pending } | EventPayload::RollRequested { pending } => {
-            let ScenePhase::Active { .. } = candidate.phase else {
-                return Err(StateError::Invalid("pending window opened outside Active"));
+        EventPayload::ParticipantSurpriseSet {
+            participant,
+            surprised,
+        } => {
+            if !matches!(
+                candidate.phase,
+                ScenePhase::Setup | ScenePhase::InitiativeSetup { .. }
+            ) {
+                return Err(StateError::Invalid(
+                    "surprise changed after encounter start",
+                ));
+            }
+            let participant = candidate
+                .participants
+                .get_mut(participant)
+                .ok_or(StateError::Invalid("surprise participant missing"))?;
+            participant.surprised = *surprised;
+        }
+        EventPayload::RollResolved { roll } => {
+            roll.request
+                .validate()
+                .map_err(|_| StateError::Invalid("recorded roll is invalid"))?;
+            let pending = candidate
+                .current_pending()
+                .cloned()
+                .ok_or(StateError::Invalid("no pending roll"))?;
+            if pending.decision_id().is_some()
+                || pending.roll_request.as_ref() != Some(&roll.request)
+                || event.metadata.actor.as_ref() != Some(&pending.actor)
+            {
+                return Err(StateError::Invalid(
+                    "roll resolution does not match pending request",
+                ));
+            }
+            candidate.pending.pop();
+            candidate
+                .roll_results
+                .insert(roll.request.id.clone(), roll.clone());
+            let resolution = ResolutionState::AwaitCommand;
+            candidate.phase = match candidate.phase {
+                ScenePhase::Active { .. } => ScenePhase::Active { resolution },
+                ScenePhase::InitiativeSetup { .. } => ScenePhase::InitiativeSetup { resolution },
+                _ => return Err(StateError::Invalid("roll resolved outside active scene")),
             };
+        }
+        EventPayload::InitiativeRecorded { entry } => {
+            if !matches!(candidate.phase, ScenePhase::InitiativeSetup { .. }) {
+                return Err(StateError::Invalid(
+                    "initiative recorded outside initiative setup",
+                ));
+            }
+            if candidate.initiative.contains_key(&entry.id)
+                || candidate
+                    .initiative
+                    .values()
+                    .any(|existing| existing.participant == entry.participant)
+            {
+                return Err(StateError::Invalid("duplicate initiative entry"));
+            }
+            let roll = candidate
+                .roll_results
+                .get(&entry.roll_request)
+                .ok_or(StateError::Invalid("initiative entry has no recorded roll"))?;
+            if !roll.request.subjects.contains(&entry.participant) || roll.total != entry.total {
+                return Err(StateError::Invalid(
+                    "initiative entry does not match its roll",
+                ));
+            }
+            let participant = candidate
+                .participants
+                .get_mut(&entry.participant)
+                .ok_or(StateError::Invalid("initiative participant missing"))?;
+            if participant.initiative.is_some() {
+                return Err(StateError::Invalid("participant already has initiative"));
+            }
+            participant.initiative = Some(entry.id.clone());
+            candidate.initiative.insert(entry.id.clone(), entry.clone());
+        }
+        EventPayload::EncounterStarted { round, order } => {
+            if !matches!(candidate.phase, ScenePhase::InitiativeSetup { .. }) || *round == 0 {
+                return Err(StateError::Invalid("encounter start is invalid"));
+            }
+            let unique_order = order
+                .iter()
+                .cloned()
+                .collect::<std::collections::BTreeSet<_>>();
+            if order.len() != candidate.initiative.len()
+                || unique_order.len() != order.len()
+                || order
+                    .iter()
+                    .any(|entry| !candidate.initiative.contains_key(entry))
+            {
+                return Err(StateError::Invalid("initiative order is incomplete"));
+            }
+            candidate.turn_order = order.clone();
+            for participant in candidate.participants.values_mut() {
+                participant.economy.actions_remaining = 0;
+                participant.economy.bonus_action_available = false;
+                participant.economy.object_interaction_available = false;
+                participant.economy.movement_feet_remaining = 0;
+                participant.economy.reaction_available = !participant.surprised;
+            }
+            candidate.game_time.round = *round;
+            candidate.game_time.turn = None;
+            candidate.phase = ScenePhase::Active {
+                resolution: ResolutionState::AwaitCommand,
+            };
+        }
+        EventPayload::TurnStarted {
+            turn,
+            economy,
+            surprised,
+        } => {
+            let next_round = candidate
+                .game_time
+                .round
+                .checked_add(1)
+                .ok_or(StateError::Invalid("round overflow"))?;
+            if !matches!(candidate.phase, ScenePhase::Active { .. })
+                || candidate.active_turn.is_some()
+                || (candidate.game_time.round != turn.round && next_round != turn.round)
+            {
+                return Err(StateError::Invalid("turn start is invalid"));
+            }
+            let entry = candidate
+                .initiative
+                .get(&turn.initiative_entry)
+                .ok_or(StateError::Invalid("turn initiative entry missing"))?;
+            if entry.participant != turn.participant {
+                return Err(StateError::Invalid("turn participant mismatch"));
+            }
+            let reset_resources = candidate
+                .participants
+                .get(&turn.participant)
+                .and_then(|participant| candidate.definition(participant))
+                .map(|definition| {
+                    definition
+                        .resources
+                        .iter()
+                        .filter(|resource| {
+                            resource.reset == encounter_forge_domain::ResourceReset::StartOfTurn
+                        })
+                        .map(|resource| resource.id.clone())
+                        .collect::<Vec<_>>()
+                })
+                .unwrap_or_default();
+            let participant = candidate
+                .participants
+                .get_mut(&turn.participant)
+                .ok_or(StateError::Invalid("turn participant missing"))?;
+            if *surprised != participant.surprised {
+                return Err(StateError::Invalid("turn surprise state mismatch"));
+            }
+            participant.economy = economy.clone();
+            for resource_id in reset_resources {
+                if let Some(state) = participant.resources.get_mut(&resource_id) {
+                    state
+                        .set_current(state.maximum())
+                        .map_err(|_| StateError::Invalid("resource reset failed"))?;
+                }
+            }
+            candidate.active_turn = Some(turn.clone());
+            candidate.game_time.round = turn.round;
+            candidate.game_time.turn = Some(turn.id.clone());
+        }
+        EventPayload::TurnEnded { turn } => {
+            if candidate.active_turn.as_ref() != Some(turn) {
+                return Err(StateError::Invalid("ended turn is not active"));
+            }
+            if candidate.turn_order.last() == Some(&turn.initiative_entry) {
+                candidate.game_time.round = turn
+                    .round
+                    .checked_add(1)
+                    .ok_or(StateError::Invalid("round overflow"))?;
+            }
+            let participant = candidate
+                .participants
+                .get_mut(&turn.participant)
+                .ok_or(StateError::Invalid("turn participant missing"))?;
+            if participant.surprised {
+                participant.economy.reaction_available = true;
+            }
+            participant.surprised = false;
+            candidate.active_turn = None;
+            candidate.game_time.turn = None;
+        }
+        EventPayload::ReactionSpent { participant } => {
+            let participant = candidate
+                .participants
+                .get_mut(participant)
+                .ok_or(StateError::Invalid("reaction participant missing"))?;
+            if !participant.economy.reaction_available {
+                return Err(StateError::Invalid("reaction is not available"));
+            }
+            participant.economy.reaction_available = false;
+        }
+        EventPayload::DecisionOpened { pending } | EventPayload::RollRequested { pending } => {
+            if !matches!(
+                candidate.phase,
+                ScenePhase::Active { .. } | ScenePhase::InitiativeSetup { .. }
+            ) {
+                return Err(StateError::Invalid(
+                    "pending window opened outside Active or InitiativeSetup",
+                ));
+            }
             pending.validate().map_err(StateError::Invalid)?;
             if !candidate.participants.contains_key(&pending.actor) {
                 return Err(StateError::Invalid("pending actor is not a participant"));
@@ -681,8 +740,11 @@ pub fn reduce(state: &mut EncounterState, event: CombatEvent) -> Result<(), Stat
                 _ => {}
             }
             candidate.pending.push(pending.clone());
-            candidate.phase = ScenePhase::Active {
-                resolution: pending.resolution_state(),
+            let resolution = pending.resolution_state();
+            candidate.phase = match candidate.phase {
+                ScenePhase::Active { .. } => ScenePhase::Active { resolution },
+                ScenePhase::InitiativeSetup { .. } => ScenePhase::InitiativeSetup { resolution },
+                _ => return Err(StateError::Invalid("pending phase is invalid")),
             };
         }
         EventPayload::DecisionResolved { decision, choice } => {
@@ -693,7 +755,9 @@ pub fn reduce(state: &mut EncounterState, event: CombatEvent) -> Result<(), Stat
             if pending.decision_id() != Some(decision) {
                 return Err(StateError::Invalid("resolved decision is not current"));
             }
-            if event.metadata.actor.as_ref() != Some(&pending.actor) {
+            if pending.phase.as_str() != "order-tied-initiative"
+                && event.metadata.actor.as_ref() != Some(&pending.actor)
+            {
                 return Err(StateError::Invalid("decision event actor mismatch"));
             }
             match choice {
@@ -707,17 +771,48 @@ pub fn reduce(state: &mut EncounterState, event: CombatEvent) -> Result<(), Stat
                         return Err(StateError::Invalid("selected choice is unavailable"));
                     }
                 }
-                DecisionChoice::Decline if !pending.allow_decline => {
+                DecisionChoice::Decline {} if !pending.allow_decline => {
                     return Err(StateError::Invalid("decision cannot be declined"));
                 }
-                DecisionChoice::Decline => {}
+                DecisionChoice::Decline {} => {}
+                DecisionChoice::InitiativeOrder { order } => {
+                    if pending.phase.as_str() != "order-tied-initiative" {
+                        return Err(StateError::Invalid("initiative order decision mismatch"));
+                    }
+                    let tied = pending
+                        .operands
+                        .iter()
+                        .filter_map(|operand| match operand {
+                            crate::ContinuationOperand::Participant { participant } => {
+                                Some(participant.clone())
+                            }
+                            _ => None,
+                        })
+                        .collect::<Vec<_>>();
+                    let order_set = order
+                        .iter()
+                        .cloned()
+                        .collect::<std::collections::BTreeSet<_>>();
+                    let tied_set = tied
+                        .iter()
+                        .cloned()
+                        .collect::<std::collections::BTreeSet<_>>();
+                    if order.len() != order_set.len() || order_set != tied_set {
+                        return Err(StateError::Invalid("invalid initiative tie order"));
+                    }
+                    candidate.initiative_tie_order = order.clone();
+                }
             }
             candidate.pending.pop();
             let resolution = candidate
                 .current_pending()
                 .map(PendingResolution::resolution_state)
                 .unwrap_or(ResolutionState::AwaitCommand);
-            candidate.phase = ScenePhase::Active { resolution };
+            candidate.phase = match candidate.phase {
+                ScenePhase::Active { .. } => ScenePhase::Active { resolution },
+                ScenePhase::InitiativeSetup { .. } => ScenePhase::InitiativeSetup { resolution },
+                _ => return Err(StateError::Invalid("decision phase is invalid")),
+            };
         }
         EventPayload::RulingApplied { ruling } => {
             if event.metadata.target.as_ref() != Some(ruling.operation.participant()) {

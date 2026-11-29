@@ -104,6 +104,7 @@ typed_id!(ItemId, "item");
 typed_id!(LanguageId, "language");
 typed_id!(ParticipantId, "participant");
 typed_id!(ResourceId, "resource");
+typed_id!(RollContextId, "roll context");
 typed_id!(RollRequestId, "roll request");
 typed_id!(RuleId, "rule");
 typed_id!(RulesetId, "ruleset");

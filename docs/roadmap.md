@@ -6,7 +6,7 @@ Status vocabulary: `NOT_STARTED`, `IN_PROGRESS`, `DONE`, `BLOCKED`, `ACCEPTED_WI
 
 ## Current state
 
-**S0-001 — ACCEPTED_WITH_LIMITATIONS** (operator-approved revised acceptance, 2026-11-29; published commit `f32d00b`). ADR-001 accepted. **S1-001 — DONE** (headless implementation, 2026-11-29). **Next: S1-002.** No production gameplay or durable combat journal is implemented; all 40 original acceptance scenarios remain NOT_VERIFIED.
+**S0-001 — ACCEPTED_WITH_LIMITATIONS** (operator-approved revised acceptance, 2026-11-29; published commit `f32d00b`). ADR-001 accepted. **S1-001 — DONE**; **S1-002 — DONE** (headless dice/initiative/turns, 2026-11-29). **Next: S2-001.** Ordinary combat actions, map automation and durable combat journal are not implemented; all 40 original acceptance scenarios remain NOT_VERIFIED.
 
 S0 operator-provided evidence: workspace/headless Rust 21/21, frontend 7/7, native IPC 10/10, drift 12/12, frozen lockfile, typecheck/lint/fmt/Clippy/build and native Release succeeded. SQLite 7/7, version 3.54.1, WAL/FULL/FK and timeout 5000 ms verified on reopen, real deferred-FK COMMIT error 787 and rollback/no false ACK verified. Native Windows 11 Pro x64 build 26300, Ryzen 5 7500F, 31.61 GB RAM, RTX 4060 Ti driver 32.0.16.1088; WebView2 158.0.4370.33 path-derived inventory. WebGL 2 via ANGLE/D3D11, max texture 16384, DPR 1, 100×100/100 tokens, resize/remount and save/close/relaunch/load reported; keyboard operation reported. Release CSP `REJECTED_BY_CSP`; navigation/new-window denial tested in Dev. Final reported executable SHA-256 `3C97A16E1377EB43DE34A5DB9891C6877A9F99680E149941D36D4079A802FA17`.
 
@@ -34,17 +34,19 @@ Build headless domain, versioned definitions/instances, commands/events, revisio
 - Acceptance links: AT-02, AT-29, AT-31.
 - Task checks: Headless core compiles independently of Tauri; tests show accepted/rejected/duplicate/stale semantics; named ATs may be partial until later integration.
 - Evidence (2026-11-29): new `domain`, `combat-engine` and `test-support` crates; application gateway/read ports; 25 new headless tests (5 domain + 20 application integration) covering independent instances, immutable definitions, lifecycle, rights, pending IDs, replay/hash, accepted/rejected/duplicate/stale commands and commit-before-ACK failure. Fourteen combat-v1 generated artifacts have a real exporter/drift gate. Full workspace verification passes: fmt, Clippy `--all-targets -D warnings`, 46 tests, build, S0 drift (12 files) and combat drift (14 files). See `combat_gateway.rs`, `combat_state.rs`, `combat_contract_compat.rs` and `docs/rules/`.
-- Remaining: no dice, initiative/turn machine, ordinary combat actions, map/target automation or durable SQLite combat journal; movement/target queries explicitly require ruling. AT-02/AT-29/AT-31 evidence is partial headless coverage, so their original scenarios are not marked PASS.
+- Remaining after S1-002: no ordinary combat actions, map/target automation or durable SQLite combat journal; movement/target queries explicitly require ruling. AT-02/AT-29/AT-31 evidence is partial headless coverage, so their original scenarios are not marked PASS.
 
 ### S1-002 — Dice, initiative and turn machine
 
-**NOT_STARTED** · Depends on: S1-001
+**DONE** · Depends on: S1-001
 
 Implement scripted/auto/manual inputs, initiative, turn lifecycle, resource economy, typed pending roll/decision and replay; simple headless battle.
 
 - Spec: 6.1–6.6, 7.1–7.3, 13.3–13.4; requirements: COM-01, COM-02, COM-03, COM-05, COM-06, ROLL-01, ROLL-02, ROLL-03, ARCH-04.
 - Acceptance links: AT-03, AT-06, AT-07, AT-10, AT-31.
 - Task checks: Deterministic fixture reproduces same events/hash; actual tests of initiative, roll policy and reaction refresh.
+- Evidence (2026-11-29): typed `RollRequest`/`RollSubmission`/`RecordedRoll`, injected `DiceProvider`, scripted test provider, `RollPolicy` with per-kind/per-participant modes and request override; individual/grouped initiative, explicit tie order, surprise, round/turn transitions, reaction and StartOfTurn resource refresh; multi-event persisted turn batches and replay. Four focused `combat_turns.rs` tests plus the existing suite pass; combat-v1 exporter now checks 16 artifacts. Final verification: fmt, Clippy `--all-targets -D warnings`, 52 workspace tests, build, S0 drift (12 files) and combat drift (16 files). Rule records: `docs/rules/com-02-initiative.md`, `docs/rules/roll-01-02-dice.md`.
+- Remaining: standard actions/attacks/spells, movement/map, reaction interruption mechanics, reroll/min-max dice effect nodes and durable SQLite journal remain later tasks. AT-03/AT-06/AT-07/AT-10/AT-31 have focused headless evidence only and are not marked PASS.
 
 ### S2-001 — Map, footprints and movement
 

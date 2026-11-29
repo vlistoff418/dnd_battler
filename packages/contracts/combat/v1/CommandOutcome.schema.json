@@ -73,6 +73,11 @@
             "$ref": "#/$defs/ActionGrant"
           }
         },
+        "actionsRemaining": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
         "bonusActionAvailable": {
           "type": "boolean"
         },
@@ -90,6 +95,7 @@
       },
       "additionalProperties": false,
       "required": [
+        "actionsRemaining",
         "actionGrants",
         "bonusActionAvailable",
         "reactionAvailable",
@@ -144,6 +150,40 @@
       "type": "string",
       "maxLength": 128,
       "minLength": 1
+    },
+    "ActiveTurn": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/TurnId"
+        },
+        "initiativeEntry": {
+          "$ref": "#/$defs/InitiativeEntryId"
+        },
+        "participant": {
+          "$ref": "#/$defs/ParticipantId"
+        },
+        "round": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "participant",
+        "initiativeEntry",
+        "round"
+      ]
+    },
+    "AdvantageMode": {
+      "type": "string",
+      "enum": [
+        "normal",
+        "advantage",
+        "disadvantage"
+      ]
     },
     "CausationId": {
       "type": "string",
@@ -403,6 +443,26 @@
           "required": [
             "kind"
           ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "initiativeOrder"
+            },
+            "order": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ParticipantId"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "order"
+          ]
         }
       ]
     },
@@ -424,6 +484,34 @@
       "type": "string",
       "maxLength": 128,
       "minLength": 1
+    },
+    "DiceGroup": {
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sides": {
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "sides",
+        "count"
+      ]
     },
     "EffectId": {
       "type": "string",
@@ -495,6 +583,9 @@
             "$ref": "#/$defs/ResourceState"
           }
         },
+        "surprised": {
+          "type": "boolean"
+        },
         "token": {
           "$ref": "#/$defs/TokenAppearance"
         }
@@ -509,6 +600,7 @@
         "resources",
         "economy",
         "lifeState",
+        "surprised",
         "token"
       ]
     },
@@ -642,6 +734,146 @@
             "kind",
             "from",
             "to"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "participantSurpriseSet"
+            },
+            "participant": {
+              "$ref": "#/$defs/ParticipantId"
+            },
+            "surprised": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "participant",
+            "surprised"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "rollResolved"
+            },
+            "roll": {
+              "$ref": "#/$defs/RecordedRoll"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "roll"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "entry": {
+              "$ref": "#/$defs/InitiativeEntry"
+            },
+            "kind": {
+              "type": "string",
+              "const": "initiativeRecorded"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "entry"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "encounterStarted"
+            },
+            "order": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/InitiativeEntryId"
+              }
+            },
+            "round": {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "round",
+            "order"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "economy": {
+              "$ref": "#/$defs/ActionEconomyState"
+            },
+            "kind": {
+              "type": "string",
+              "const": "turnStarted"
+            },
+            "surprised": {
+              "type": "boolean"
+            },
+            "turn": {
+              "$ref": "#/$defs/ActiveTurn"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "turn",
+            "economy",
+            "surprised"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "turnEnded"
+            },
+            "turn": {
+              "$ref": "#/$defs/ActiveTurn"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "turn"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "reactionSpent"
+            },
+            "participant": {
+              "$ref": "#/$defs/ParticipantId"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "participant"
           ]
         },
         {
@@ -863,6 +1095,44 @@
         "deathSaves"
       ]
     },
+    "InitiativeEntry": {
+      "type": "object",
+      "properties": {
+        "grouped": {
+          "type": "boolean"
+        },
+        "id": {
+          "$ref": "#/$defs/InitiativeEntryId"
+        },
+        "naturalFace": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        },
+        "participant": {
+          "$ref": "#/$defs/ParticipantId"
+        },
+        "rollRequest": {
+          "$ref": "#/$defs/RollRequestId"
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "participant",
+        "total",
+        "rollRequest",
+        "grouped"
+      ]
+    },
     "InitiativeEntryId": {
       "type": "string",
       "maxLength": 128,
@@ -957,6 +1227,16 @@
         "prompt": {
           "$ref": "#/$defs/LocalizedText"
         },
+        "rollRequest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RollRequest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "stack": {
           "type": "array",
           "items": {
@@ -1032,6 +1312,66 @@
         }
       ]
     },
+    "RecordedRoll": {
+      "type": "object",
+      "properties": {
+        "faces": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0
+            }
+          }
+        },
+        "method": {
+          "$ref": "#/$defs/RollMethod"
+        },
+        "naturalFace": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        },
+        "outcome": {
+          "$ref": "#/$defs/RollOutcome"
+        },
+        "policyOverride": {
+          "type": "boolean"
+        },
+        "request": {
+          "$ref": "#/$defs/RollRequest"
+        },
+        "selectedD20": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "request",
+        "faces",
+        "total",
+        "method",
+        "outcome",
+        "policyOverride"
+      ]
+    },
     "RejectionCode": {
       "type": "string",
       "enum": [
@@ -1044,12 +1384,24 @@
         "INVALID_PHASE",
         "DUPLICATE_PARTICIPANT",
         "UNKNOWN_DEFINITION",
+        "INVALID_DEFINITION",
         "INVALID_PARTICIPANT",
         "DECISION_NOT_PENDING",
         "DECISION_ACTOR_MISMATCH",
         "INVALID_CHOICE",
         "UNKNOWN_RESOURCE",
         "INVALID_RULING",
+        "INVALID_INITIATIVE",
+        "TIE_DECISION_REQUIRED",
+        "ROLL_NOT_PENDING",
+        "INVALID_ROLL",
+        "ROLL_INPUT_INCOMPLETE",
+        "AUTO_ROLL_UNAVAILABLE",
+        "ROLL_POLICY_DENIED",
+        "NOT_YOUR_TURN",
+        "NO_PENDING_RESOLUTION",
+        "INSUFFICIENT_RESOURCE",
+        "REQUIRES_RULING",
         "STATE_OVERFLOW"
       ]
     },
@@ -1183,6 +1535,140 @@
       "required": [
         "current",
         "maximum"
+      ]
+    },
+    "RollContextId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1
+    },
+    "RollKind": {
+      "type": "string",
+      "enum": [
+        "initiative",
+        "attack",
+        "save",
+        "check",
+        "damage",
+        "heal",
+        "concentration",
+        "deathSave",
+        "recharge",
+        "custom"
+      ]
+    },
+    "RollMethod": {
+      "type": "string",
+      "enum": [
+        "auto",
+        "manualFaces",
+        "manualTotal"
+      ]
+    },
+    "RollModifier": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "value": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "label"
+      ]
+    },
+    "RollOutcome": {
+      "type": "object",
+      "properties": {
+        "critical": {
+          "type": "boolean"
+        },
+        "success": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "critical"
+      ]
+    },
+    "RollRequest": {
+      "type": "object",
+      "properties": {
+        "advantage": {
+          "$ref": "#/$defs/AdvantageMode"
+        },
+        "contextId": {
+          "$ref": "#/$defs/RollContextId"
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DiceGroup"
+          }
+        },
+        "id": {
+          "$ref": "#/$defs/RollRequestId"
+        },
+        "kind": {
+          "$ref": "#/$defs/RollKind"
+        },
+        "modifiers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RollModifier"
+          }
+        },
+        "participantId": {
+          "$ref": "#/$defs/ParticipantId"
+        },
+        "requiresNaturalFace": {
+          "type": "boolean"
+        },
+        "subjects": {
+          "description": "Additional subjects share one recorded roll, used only for identical grouped monsters.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ParticipantId"
+          }
+        },
+        "targetNumber": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int32"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "contextId",
+        "participantId",
+        "subjects",
+        "kind",
+        "groups",
+        "modifiers",
+        "advantage",
+        "requiresNaturalFace"
       ]
     },
     "RollRequestId": {
@@ -1343,11 +1829,15 @@
             "kind": {
               "type": "string",
               "const": "initiativeSetup"
+            },
+            "resolution": {
+              "$ref": "#/$defs/ResolutionState"
             }
           },
           "additionalProperties": false,
           "required": [
-            "kind"
+            "kind",
+            "resolution"
           ]
         },
         {

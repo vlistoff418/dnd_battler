@@ -121,10 +121,17 @@ pub fn required_permission(command: &CombatCommand) -> Permission {
     match command {
         CombatCommand::AddParticipant { .. }
         | CombatCommand::BeginInitiativeSetup {}
+        | CombatCommand::SetSurprised { .. }
+        | CombatCommand::RequestInitiativeRoll { .. }
+        | CombatCommand::StartEncounter {}
         | CombatCommand::Pause {}
         | CombatCommand::Resume {}
         | CombatCommand::Finish {} => Permission::ManageEncounter,
-        CombatCommand::ResolveDecision { .. } => Permission::ControlParticipant,
+        CombatCommand::ResolveDecision { .. }
+        | CombatCommand::RequestRoll { .. }
+        | CombatCommand::SubmitRoll { .. }
+        | CombatCommand::EndTurn {}
+        | CombatCommand::SpendReaction { .. } => Permission::ControlParticipant,
         CombatCommand::ApplyRuling { .. } => Permission::ApplyRuling,
     }
 }

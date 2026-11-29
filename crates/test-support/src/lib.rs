@@ -1,8 +1,9 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use encounter_forge_combat_engine::{
-    ChoiceDescriptor, CombatCommand, CommandEnvelope, CommandSource, DecisionKind, EncounterState,
-    EventIdFactory, PendingResolution, PendingResolutionId, ResolutionState, ScenePhase,
+    ChoiceDescriptor, CombatCommand, CommandEnvelope, CommandSource, DecisionKind, DiceProvider,
+    EncounterState, EventIdFactory, PendingResolution, PendingResolutionId, ResolutionState,
+    RollRequest, RollResolutionError, ScenePhase,
 };
 use encounter_forge_domain::*;
 
@@ -18,6 +19,27 @@ impl EventIdFactory for SequentialEventIds {
         sequence: EventSequence,
     ) -> Result<EventId, Self::Error> {
         EventId::new(format!("{}-event-{}", encounter.as_str(), sequence.get()))
+    }
+}
+
+#[derive(Debug, Default)]
+pub struct ScriptedDiceProvider {
+    rolls: VecDeque<Vec<Vec<u16>>>,
+}
+
+impl ScriptedDiceProvider {
+    pub fn new(rolls: Vec<Vec<Vec<u16>>>) -> Self {
+        Self {
+            rolls: rolls.into(),
+        }
+    }
+}
+
+impl DiceProvider for ScriptedDiceProvider {
+    fn roll(&mut self, _request: &RollRequest) -> Result<Vec<Vec<u16>>, RollResolutionError> {
+        self.rolls
+            .pop_front()
+            .ok_or(RollResolutionError::DiceProvider)
     }
 }
 
@@ -131,6 +153,7 @@ pub fn participant(name: &str) -> EncounterParticipant {
             .expect("valid fixture resources"),
         economy: ActionEconomyState::default(),
         life_state: LifeState::Alive,
+        surprised: false,
         initiative: None,
         concentration: None,
         token: TokenAppearance {
@@ -156,6 +179,7 @@ pub fn pending(actor: &ParticipantId) -> PendingResolution {
         phase: id("await-reaction"),
         operands: Vec::new(),
         stack: Vec::new(),
+        roll_request: None,
         decision_kind: Some(DecisionKind::Reaction),
         allow_decline: true,
         choices: vec![
@@ -180,13 +204,26 @@ pub fn pending(actor: &ParticipantId) -> PendingResolution {
     }
 }
 
+fn active_participant(name: &str) -> EncounterParticipant {
+    let mut participant = participant(name);
+    participant.economy = ActionEconomyState {
+        actions_remaining: 1,
+        action_grants: Vec::new(),
+        bonus_action_available: true,
+        reaction_available: true,
+        object_interaction_available: true,
+        movement_feet_remaining: 30,
+    };
+    participant
+}
+
 pub fn encounter_state() -> EncounterState {
     EncounterState::new(id("encounter-1"), ruleset_5e_2014().expect("valid ruleset"))
         .with_definition(definition())
         .expect("valid definition")
-        .with_participant(participant("goblin-1"))
+        .with_participant(active_participant("goblin-1"))
         .expect("valid first participant")
-        .with_participant(participant("goblin-2"))
+        .with_participant(active_participant("goblin-2"))
         .expect("valid second participant")
         .with_phase(ScenePhase::Active {
             resolution: ResolutionState::AwaitCommand,

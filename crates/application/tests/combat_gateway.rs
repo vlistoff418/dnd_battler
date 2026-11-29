@@ -291,7 +291,7 @@ fn pending_decision_is_actor_bound_available_choice_checked_and_one_shot() {
         0,
         CombatCommand::ResolveDecision {
             decision: decision.clone(),
-            choice: DecisionChoice::Decline,
+            choice: DecisionChoice::Decline {},
         },
     );
     wrong_actor.actor = Some(fixture::id("goblin-2"));
@@ -338,7 +338,7 @@ fn pending_decision_is_actor_bound_available_choice_checked_and_one_shot() {
         1,
         CombatCommand::ResolveDecision {
             decision,
-            choice: DecisionChoice::Decline,
+            choice: DecisionChoice::Decline {},
         },
     );
     closed.actor = Some(actor);

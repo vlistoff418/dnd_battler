@@ -35,6 +35,13 @@
       "enum": [
         "addParticipant",
         "beginInitiativeSetup",
+        "setSurprised",
+        "requestInitiativeRoll",
+        "startEncounter",
+        "requestRoll",
+        "submitRoll",
+        "endTurn",
+        "spendReaction",
         "pause",
         "resume",
         "finish",

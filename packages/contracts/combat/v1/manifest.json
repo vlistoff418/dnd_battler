@@ -11,6 +11,8 @@
       "packages/contracts/combat/v1/CommandOutcome.schema.json",
       "packages/contracts/combat/v1/CombatSnapshot.schema.json",
       "packages/contracts/combat/v1/DecisionContext.schema.json",
+      "packages/contracts/combat/v1/RollRequest.schema.json",
+      "packages/contracts/combat/v1/RecordedRoll.schema.json",
       "packages/contracts/combat/v1/ActionOptions.schema.json",
       "packages/contracts/combat/v1/MovementOptions.schema.json",
       "packages/contracts/combat/v1/TargetOptions.schema.json",
