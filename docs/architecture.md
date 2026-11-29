@@ -1,61 +1,60 @@
-# Architecture — target boundaries and implemented S0 subset
+# Encounter Forge — architecture
 
-Source: product spec §12–14 and §18.2. The original specification takes precedence. This page now distinguishes the real S0 compatibility slice from the proposed production architecture; native functional compatibility is demonstrated by operator evidence; formal Q3 and gameplay/release acceptance are not claimed.
+Source of truth: [original product specification](spec/product-spec.md), especially §§12–14, 18. The specification takes precedence; this document records implementation boundaries and decisions, not a second specification.
 
-## Implemented S0 data flow
+## Accepted stack (ADR-001, 2026-11-29)
 
-```mermaid
-flowchart TD
-  UI[React S0 smoke UI] --> ADAPTER[Thin invoke adapter\napps/desktop/src/s0/ipc.ts]
-  UI --> PIXI[Explicit Pixi WebGL spike map]
-  ADAPTER --> IPC[Tauri s0_commit / s0_load]
-  IPC --> BLOCK[spawn_blocking + in-process Mutex]
-  BLOCK --> APP[S0Service\nencounter-forge-application]
-  APP --> PORT[S0Repository / S0ReadRepository]
-  SQLITE[S0SqliteRepository\nencounter-forge-persistence-sqlite] --> PORT
-  SQLITE --> DB[Disposable app-data s0-spike.sqlite]
+| Layer | Decision |
+|---|---|
+| Core | Stable Rust 1.100.0, edition 2024, Cargo workspace |
+| Desktop | Tauri 2.12.7 (tauri-build 2.7.6) |
+| UI | React 19.3.1, TypeScript 5.9.3 strict, Vite 8.4.0, pnpm 11.23.0, Node 24.18.1 |
+| Rendering | PixiJS 8.23.0, explicit WebGL baseline |
+| Persistence | rusqlite 0.43.0 bundled, SQLite 3.54.1 |
+| Contracts | serde + serde_json, ts-rs 12.0.1 for TS, schemars 1.2.3 for JSON Schema; thin handwritten invoke adapter |
+
+Operator accepted ADR-001 on 2026-11-29 after successful S0 compatibility checks. Use manifests and `Cargo.lock`/`pnpm-lock.yaml` as exact version authority. The generator is Rust-first, not Specta; Electron and egui/Slint are alternatives considered but not benchmarked. Keep generated DTOs and schema/fixtures synchronized; `--check` compares 12 S0 artifacts without writing them. ts-rs ignores Serde `deny_unknown_fields` for TS generation; Serde rejection and schemars `additionalProperties: false` are tested. TS is not a runtime validator. Generator license metadata review remains open (no license/SBOM release audit claimed).
+
+## Current S0 implementation
+
+- `apps/desktop/src-tauri`: composition root, only `s0_commit`/`s0_load`, local fixed DB path, `spawn_blocking` and an in-process writer mutex.
+- `crates/application`: `S0Service`, bounded Rust-owned v1 DTOs, validation, structured errors, repository ports, exporter and headless tests. No Tauri or SQLite dependency.
+- `crates/persistence-sqlite`: implements application ports, disposable schema-v1 `s0_` tables. Every connection verifies FK=ON, WAL, FULL, busy timeout 5000 ms; no silent WAL fallback; reject unknown newer schema. ACK only after commit. No production event store yet.
+- `apps/desktop/src`: React smoke UI, thin IPC adapter, generated types, explicit Pixi WebGL renderer with geometric 100×100 grid, 100 tokens, camera/resize/remount diagnostics. Uses `import "pixi.js/unsafe-eval"` for CSP-compatible operation; production CSP does not allow `unsafe-eval`.
+- `packages/contracts/s0/v1`: generated JSON Schema, fixtures and manifest; do not hand-edit. Smoke report is diagnostic, not game state.
+- Security: one local `main` capability, empty permissions, `withGlobalTauri: false`, no plugins, production CSP self + local IPC only, no unsafe-eval/unsafe-inline, separate dev HMR exceptions. Window is created with trusted-origin navigation (Windows release `http://tauri.localhost`, dev `http://localhost:1420`) and denies new windows; DevTools disabled. No remote/shell/SQL/path API.
+
+## Target boundaries (incrementally implement; S0 does not implement these)
+
+```text
+React UI / HumanController -> Tauri IPC -> Application / command gateway
+                                            -> Combat engine -> Rules 2014
+                                                             -> Domain / spatial
+                                            -> Repository / dice / clock ports
+SQLite / RNG / assets adapters ------------> Ports
+Application read models -> IPC -> React / Pixi view
 ```
 
-Actual dependency direction:
+Logical modules/crates per §12.3: `domain` (typed IDs, values, immutable definitions and scene instances); `spatial` (grid, footprints, paths, targeting, no pixel coordinates); `rules-api` (versioned rule/effect contracts); `rules-5e2014` (edition-specific handlers, no application dependency); `combat-engine` (resolution state machine, reducer, continuations); `application` (command gateway, rights, ports and projections); `persistence-sqlite` (transactions, migrations, receipts, journal/snapshots); `content` (static pack schemas, validation, safe import/index); `test-support` (scripted rolls and deterministic fixtures). Create crates only when useful; logical dependency direction matters more than number of packages. Other planned boundaries are not implemented yet.
 
-- `encounter-forge-persistence-sqlite` depends on `encounter-forge-application`; application does not import SQLite, Tauri, React, DOM, or WebView.
-- `encounter-forge-desktop` composes application and persistence and owns the fixed app-data DB path. No SQL or arbitrary path crosses IPC.
-- `S0Service` performs validation and returns `committed: true` only after repository COMMIT succeeds. The storage adapter is synchronous and serialized by the desktop's in-process `Mutex`; blocking work uses `spawn_blocking`.
-- Rust DTOs feed ts-rs TypeScript and schemars JSON Schema. The TypeScript adapter consumes generated types but handwritten command names remain transport glue.
-- Pixi constructs `WebGLRenderer` explicitly and owns local canvas/camera lifecycle only. No game rules, combat math, or authoritative spatial model exists in the WebView spike.
-- The S0 DB contains only disposable `s0_` schema-v1 tables. There is no production command envelope, event journal, reducer/replay, snapshot, pending decision, undo/redo, backup, or combat engine.
+- Domain/spatial/engine remain headless; no UI, SQLite, random OS APIs or wall clock. UI only submits intentions and renders read models. Pixi owns camera/layers/geometry display; React owns selection/panels/view state, not combat rules. RU/EN keys, keyboard/focus and accessible text remain required.
+- Production command envelope per §13 includes command ID, encounter ID, expected revision, actor/source/correlation and payload. Validate rights and pending IDs. Duplicate commands do not duplicate effects; stale/illegal commands reject without game-state mutation. Events are facts; durable event batch + receipt before ACK. One authoritative writer per scene; blocking I/O outside GUI. S0 mutex is not proof of multi-process safety.
+- Pure preview, revalidate apply, deterministic reducer/replay. Explicit scripted/auto/manual rolls and decisions; serializable typed PendingResolution with handler version/stack. Persist continuations, restore exact pending decision/rolls, no reroll on reopen/undo/redo. Canonical state hashes; undo/redo branches. Version ruleset/content/schema/DTO independently; pin definitions and ruleset to scene.
+- Local-first, no required network/LLM, executable packs, arbitrary shell/SQL or arbitrary file import. Validate bounds, paths, archive traversal, assets and untrusted data; use safe structured errors. Maintain production security boundaries as features are added.
+- Rules: 2014 only; SRD 5.1 provenance/CC BY 4.0 attribution and lawful source review before distribution. No closed-book copied content or art. Every automated rule needs its own concise record (source ID R1–R9 / edition / exact section / URL or lawful local source / interpretation / timing / costs / triggers / exclusions / rounding / support / handler / test refs / provenance). Use explicit assisted/manual/unsupported or ruling when uncertain; record multiple effect sources and independent resource pools. Follow spec §§2–11 and §18.3, not memory or 2024 defaults.
 
-Operator-provided results on 2026-11-29 establish native IPC, save/relaunch, WebGL 2.0, GPU limits, resize, renderer remount and keyboard operation on the current Windows host. Formal Q3 artifacts, mixed-DPI transitions and complete RU/EN focus coverage remain incomplete. See `docs/development.md`, `docs/testing.md`, and accepted `docs/adr/ADR-001-stack.md`.
+## Decisions and open issues
 
-## Target production architecture (normative direction, not implemented by S0)
+- D-01: primary Windows 11 x64 verified for S0 functionality; secondary OS, older Windows matrix, installer/signing unverified/open.
+- D-02: stack and Rust-first generator accepted above.
+- D-03: WebGL 2 works on tested discrete RTX 4060 Ti; WebGPU optional later; integrated GPU/performance reference not verified.
+- D-04: S0 WAL/FULL proof accepted. Production schema, snapshot interval, backup/migrations, crash/power loss/disk-full recovery open; AT-33 not verified.
+- D-05: exact P0 catalog membership/P1 breadth and licensing open (spec §§5.6, 9.7).
+- D-06: unresolved 2014 edge-case interpretations (Magic Missile, invisible, AoE, simultaneous effects) use ruling until resolved.
+- D-07: product UX/design system and additional UI libraries open. S0 uses minimal CSS, not proof of full accessibility.
+- D-08: CI provider, runners, signing, release licensing/SBOM open. Future CI separates headless, frontend frozen install, contract drift, SQLite, Tauri build, real Windows smoke and controlled hardware performance. Hosted build is not native GPU proof.
+- D-09/D-10: OpenCode V2 built-in build agent, no project custom roles or task-report protocol; normal requests authorize scoped development. This changes development workflow only, not product requirements.
 
-```mermaid
-flowchart TD
-  UI[React / Pixi view] --> IPC[Tauri IPC adapter]
-  IPC --> APP[Application gateway]
-  APP --> ENG[Combat engine]
-  ENG --> API[Rules API]
-  ENG --> DOM[Domain / spatial]
-  APP --> PORT[Repository / dice / clock ports]
-  SQLITE[Production SQLite adapter] --> PORT
-  RULES[Rules 2014] --> API
-  RULES --> DOM
-  APP --> VIEW[Read projections]
-  VIEW --> IPC
-```
+Performance baseline plan (§15.1): after compatibility checks use release native 100×100/100-token scene, short repeatable pan/zoom sequence, raw frame intervals, separate IPC and FULL-commit and close/reopen/read timings, main/WebView memory separately. Record host, storage, power mode, OS/WebView2/GPU driver, resolution/DPR, artifact hash and method. S0 UI lacks timing/memory instrumentation; no measured budget or AT-34 pass. Reference device is 4 physical cores/16 GB/integrated WebGL GPU/SSD/1920×1080; do not infer its performance from the tested discrete GPU. Full workload and production acceptance are later tasks.
 
-- Rust stable edition 2024 remains authoritative. The selected S0 stack is Tauri 2.12.7, React 19.3.1 + strict TypeScript 5.9.3, Vite 8.4.0, PixiJS 8.23.0 explicit WebGL, pnpm 11.23.0, and rusqlite 0.43.0 bundled. Exact direct versions and lockfile references are in `docs/development.md` and ADR-001.
-- Domain/spatial must remain free of OS I/O, RNG, UI, and SQLite. `rules-5e2014` owns edition-specific mechanics; the engine owns generic resolution; application owns the command gateway, controller permissions, and adapter coordination. UI only submits intentions and renders read models.
-- Crate granularity may be simplified at early stages without violating logical boundaries. Only application, persistence-sqlite, and desktop packages exist now; other crate directories are placeholders.
-- Production commands require command ID, encounter ID, expected revision, actor/source/correlation, and payload. Stale or illegal commands must be rejected without mutation; idempotency and conflicts are checked by command ID/payload. Event batch, receipt, and projection are durable before ACK.
-- PendingResolution must be serializable and typed with handler version/stack. Decisions and rolls persist; replay applies facts rather than rerunning RNG. Undo/redo branches and canonical hashes remain future implementation requirements.
-- Content definitions are immutable/revisioned and separate from scene instances. Rules API, IR, DTO, and DB versions evolve independently. Static SRD 5.1 data only; unknown rules require explicit support/ruling rather than fabricated automation.
-- Security remains local-first: narrow Tauri capabilities/CSP, no remote navigation, arbitrary shell, direct WebView SQL, required network, LLM runtime, or autonomous combat controller. One authoritative writer per scene and heavy work outside the GUI event loop remain production obligations; the S0 in-process Mutex alone does not prove them.
-
-## Current native/security configuration
-
-The S0 shell has one local `main` capability with empty permissions, `withGlobalTauri: false`, no plugins, and only two registered custom commands. Production CSP permits self and Tauri local IPC endpoints, denies objects/base/form/frame ancestors, and contains no remote origin, `unsafe-eval`, or `unsafe-inline`. Development HMR exceptions are separate in `devCsp`. The main window is created with trusted-origin navigation and new-window denial handlers. Release CSP enforcement is confirmed; navigation and new-window denial were tested directly in Dev. Pixi uses `pixi.js/unsafe-eval` for CSP-compatible execution without relaxing CSP.
-
-The renderer's 100×100/100-token scene is a compatibility fixture, not the §15.1 full performance scene. The current host is Windows 11 Pro build 26300 x64 with a discrete RTX 4060 Ti, 6 physical cores, and 31.61 GB RAM; it is not the proposed integrated-GPU reference. No secondary OS support, installer/signing, performance budget, AT-33, or AT-34 is claimed.
-
-CI is documentation-only in `docs/ci-plan.md`. Headless, frontend, contracts, SQLite, native build, real Windows WebView smoke, and controlled-device performance must remain separate evidence domains; `windows-latest` cannot establish native integrated-GPU compatibility.
+Historical detailed ADR and S0 evidence: Git `f32d00b` (`docs/adr/ADR-001-stack.md`, `docs/tasks/S0-001/verification.md`). Current status and remaining gaps: [roadmap](roadmap.md).

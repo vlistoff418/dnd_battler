@@ -1,44 +1,28 @@
 {
   "$schema": "https://raw.githubusercontent.com/Tarquinen/opencode-dynamic-context-pruning/v3.2.0/dcp.schema.json",
-
   "enabled": true,
   "autoUpdate": false,
-
   "experimental": {
     "allowSubAgents": false,
     "customPrompts": false
   },
-
   "turnProtection": {
     "enabled": true,
     "turns": 6
   },
-
   "protectedFilePatterns": [
     "**/AGENTS.md",
+    "**/README.md",
     "**/docs/spec/**",
-    "**/docs/tasks/**",
-    "**/docs/adr/**",
-    "**/docs/rules/**",
     "**/docs/architecture.md",
-    "**/docs/domain.md",
-    "**/docs/conventions.md",
-    "**/docs/testing.md",
-    "**/docs/workflow.md",
-    "**/docs/requirements-index.md",
-    "**/docs/acceptance-matrix.md",
-    "**/.opencode/agents/**",
-    "**/.opencode/skills/**",
-    "**/.opencode/commands/**"
+    "**/docs/roadmap.md",
+    "**/docs/rules/**"
   ],
-
   "compress": {
     "mode": "range",
     "permission": "ask",
     "protectUserMessages": true,
     "protectedTools": [
-      "subagent",
-      "skill",
       "write",
       "edit",
       "question"
