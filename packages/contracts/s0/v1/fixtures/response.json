@@ -1,0 +1,10 @@
+{
+  "contractVersion": 1,
+  "requestId": "fixture-request-001",
+  "payload": {
+    "kind": "echo",
+    "text": "Пламя 🔥 / 日本語",
+    "safeInteger": 2000000000
+  },
+  "committed": true
+}

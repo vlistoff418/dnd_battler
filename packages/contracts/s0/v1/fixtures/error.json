@@ -1,0 +1,6 @@
+{
+  "contractVersion": 1,
+  "requestId": "fixture-unsupported-version",
+  "code": "UNSUPPORTED_CONTRACT_VERSION",
+  "message": "The requested S0 contract version is not supported."
+}

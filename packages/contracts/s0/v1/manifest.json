@@ -1,0 +1,35 @@
+{
+  "artifacts": {
+    "fixtures": [
+      "packages/contracts/s0/v1/fixtures/request.json",
+      "packages/contracts/s0/v1/fixtures/response.json",
+      "packages/contracts/s0/v1/fixtures/error.json"
+    ],
+    "jsonSchemas": [
+      "packages/contracts/s0/v1/S0Request.schema.json",
+      "packages/contracts/s0/v1/S0Response.schema.json",
+      "packages/contracts/s0/v1/S0Error.schema.json"
+    ],
+    "typescript": [
+      "apps/desktop/src/generated/s0/S0Request.ts",
+      "apps/desktop/src/generated/s0/S0Payload.ts",
+      "apps/desktop/src/generated/s0/S0Response.ts",
+      "apps/desktop/src/generated/s0/S0Error.ts",
+      "apps/desktop/src/generated/s0/S0ErrorCode.ts"
+    ]
+  },
+  "contract": "s0",
+  "contractVersion": 1,
+  "generators": {
+    "jsonSchema": "schemars",
+    "typescript": "ts-rs"
+  },
+  "policies": {
+    "maxEchoTextUnicodeChars": 4096,
+    "maxRawRequestJsonBytes": 65536,
+    "maxRequestIdUnicodeChars": 64,
+    "safeInteger": "signed 32-bit JSON number",
+    "unknownFields": "reject",
+    "valueInputSizeBasis": "compact serde_json serialization"
+  }
+}

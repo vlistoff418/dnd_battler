@@ -1,0 +1,14 @@
+[package]
+name = "encounter-forge-desktop"
+version = "0.1.0"
+edition.workspace = true
+rust-version = "1.100.0"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "=2.7.6", features = [] }
+
+[dependencies]
+encounter-forge-application = { path = "../../../crates/application" }
+encounter-forge-persistence-sqlite = { path = "../../../crates/persistence-sqlite" }
+tauri = { version = "=2.12.7", features = [] }

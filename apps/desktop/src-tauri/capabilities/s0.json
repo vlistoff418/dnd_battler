@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "s0",
+  "description": "Local S0 main window; application commands are explicitly registered in Rust.",
+  "windows": ["main"],
+  "permissions": []
+}

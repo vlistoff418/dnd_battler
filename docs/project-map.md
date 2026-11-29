@@ -1,26 +1,30 @@
 # Карта проекта
 
-Стартовое состояние: только агентная инфраструктура, ТЗ и планируемые границы. Отсутствие Cargo.toml/package.json до S0 намеренно. Не выдумывать символы и результаты.
+Состояние на S0-001 после Developer D1–D3: созданы реальные Cargo/pnpm workspaces, lockfiles, два headless-crate и desktop compatibility spike. Это **не production engine и не готовое приложение**. Native IPC/WebGL и сохранение функционально подтверждены оператором; формальный Q3 handoff, AT-33, AT-34 и gameplay acceptance остаются NOT_VERIFIED. Каталоги, не перечисленные ниже как реализованные, по-прежнему содержат только README с будущими границами.
 
-| Path | Responsibility |
+| Path | Фактическое состояние и ответственность |
 |---|---|
-| `crates/domain` | Typed values, IDs, entities and invariants. No OS RNG, wall clock, Tauri, SQLite or UI. See §5 and §13. |
-| `crates/spatial` | Grid/footprint/path/targeting and deterministic geometry. No screen pixels or Pixi. See §4. |
-| `crates/rules-api` | Versioned rules contracts and limited effect IR. No dependency on application/UI. |
-| `crates/rules-5e2014` | Edition-specific mechanics and handlers, source records and tests. No 2024 or application dependency. |
-| `crates/combat-engine` | Generic resolution state machine, events/reducer and serializable continuations; no IO/RNG in reducer. |
-| `crates/application` | Command gateway, rights, repositories/dice/clock ports, query projections and adapter coordination. |
-| `crates/persistence-sqlite` | SQLite transactions, migrations, receipts, journal, snapshots, backup and replay. ACK after durable commit. |
-| `crates/content` | Static package schemas, validation, indexing, provenance and safe import; no executable data. |
-| `crates/test-support` | Scripted dice, deterministic clock/IDs, fixture and headless harness. No runtime test dependency in production. |
-| `apps/desktop/src-tauri` | Thin native shell and structured IPC. Narrow capabilities/CSP; no arbitrary shell, SQL or remote navigation. |
-| `apps/desktop/src/features` | React features: setup, encounter, turn, spell, catalog, history; no authoritative combat math. |
-| `apps/desktop/src/renderer` | Pixi lifecycle, layers and camera transforms; render authoritative spatial query results. |
-| `apps/desktop/src/state` | View stores and revision/sequence snapshot sync; no duplicate game state mutation. |
-| `apps/desktop/src/generated` | Generated DTO bindings only. Do not hand-author generated output; choose generator in S0. |
-| `apps/desktop/src/components` | Accessible reusable UI components, RU/EN keys, focus and keyboard support. |
-| `packages/contracts` | Generated schema fixtures, version manifests, compatibility tests. |
-| `content-packs/srd51` | SRD 5.1 only, provenance and licensing; no data copied or automation claimed in starter. |
-| `tests/scenarios` | Deterministic acceptance fixtures; initial state, commands, rolls/decisions, expected events and final hash. |
+| `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml` | Workspace из `application`, `persistence-sqlite` и `apps/desktop/src-tauri`; Rust 1.100.0, edition 2024, stable MSVC. |
+| `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml` | Node 24.18.1, pnpm 11.23.0; единственный frontend package — `@encounter-forge/desktop`. |
+| `crates/application` | **Реализован S0 subset:** версионированные DTO, validation, `S0Service`, repository/read ports и exporter TS/JSON Schema/fixtures. Нет combat gateway, правил или игрового состояния. |
+| `crates/persistence-sqlite` | **Реализован S0 subset:** disposable `s0_` schema v1, bundled SQLite, WAL/FULL/FK, транзакции и typed read/reopen. Нет production journal/snapshot/backup/replay. |
+| `crates/domain` | Будущие typed values, IDs, entities и invariants; сейчас placeholder. No OS RNG, wall clock, Tauri, SQLite or UI. |
+| `crates/spatial` | Будущие grid/footprint/path/targeting и deterministic geometry; сейчас placeholder. |
+| `crates/rules-api` | Будущие versioned rules contracts и limited effect IR; сейчас placeholder. |
+| `crates/rules-5e2014` | Будущие механики редакции 2014, source records и tests; сейчас placeholder, правила не автоматизированы. |
+| `crates/combat-engine` | Будущие resolution state machine, events/reducer и continuations; сейчас placeholder. |
+| `crates/content` | Будущие static package schemas, validation и provenance; сейчас placeholder. |
+| `crates/test-support` | Будущие scripted dice, deterministic clock/IDs и headless harness; сейчас placeholder. |
+| `apps/desktop/src-tauri` | **Реализован thin S0 shell:** `s0_commit`/`s0_load`, fixed app-data DB, in-process single writer, `spawn_blocking`, local capability/CSP. Native Release execution подтверждена; trusted-origin navigation и запрет новых окон проверены в Dev. |
+| `apps/desktop/src/App.tsx` | S0 UI для IPC smoke, Unicode save/reload, RU/EN controls и машиночитаемого on-screen report. Не игровой интерфейс. |
+| `apps/desktop/src/s0` | Thin generated-DTO invoke adapter и native-smoke orchestration. Browser result явно не засчитывается как native evidence. |
+| `apps/desktop/src/renderer/spikeMap.ts` | Explicit Pixi `WebGLRenderer`, geometric 100×100 grid/100 tokens, pan/zoom/resize/DPR/remount diagnostics. Native WebGL 2.0 подтверждён на RTX 4060 Ti. |
+| `apps/desktop/src/generated/s0` | Пять файлов, сгенерированных ts-rs из Rust; не редактировать вручную. |
+| `apps/desktop/src/features`, `state`, `components` | Будущие product UI boundaries; сейчас placeholder README. Zustand/Radix/Tailwind не добавлены. |
+| `packages/contracts/s0/v1` | Три schemars JSON Schema, three checked fixtures и manifest; вместе с пятью TS files drift gate проверяет 12 artifacts. |
+| `content-packs/srd51` | Будущий SRD 5.1-only pack, provenance и licensing; данных и automation claim в S0 нет. |
+| `tests/scenarios` | Будущие deterministic acceptance fixtures; игровых scenarios в S0 нет. |
+| `docs/development.md` | Точные versions, local gates, release executable, disposable DB и обязательная manual native Q3 процедура. |
+| `docs/ci-plan.md` | Только предложение раздельных CI jobs; провайдер и runners не выбраны, workflow отсутствует. |
 
-Прочее: `.opencode/` roles/skills/commands; `docs/spec/` source; `docs/tasks/` task context; `docs/adr/` decision records; `docs/rules/` rule provenance; `scripts/` bootstrap validation and future quality gates. Manifests and lockfiles generated by S0; keep versioned after actual build.
+Прочее: `.opencode/` — roles/skills/commands; `docs/spec/` — неизменяемый источник требований; `docs/tasks/` — task context и orchestrator-owned reports; `docs/adr/` — decision records (ADR-001 ACCEPTED 2026-11-29); `docs/rules/` — будущая rule provenance; `scripts/check-bootstrap.mjs` — только static starter-kit validation. Логи и native artifacts в `target/s0-evidence/` локальны и игнорируются Git.

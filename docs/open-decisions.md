@@ -1,16 +1,18 @@
-# Open decisions — confirm during S0 or relevant task
+# Open decisions — S0 evidence and remaining choices
 
-| ID | Decision | Current basis / status |
+Inventory was recorded on 2026-11-26; operator-provided native execution and ADR-001 acceptance were recorded on 2026-11-29. Architectural acceptance does not close unrelated release decisions.
+
+| ID | Decision | Current evidence / status |
 |---|---|---|
-| D-01 | Exact target OS versions, Windows test device and distribution/signing | Windows 11 x64 primary; macOS Apple Silicon/Linux x64 secondary; exact matrix OPEN (§1.5, §18.2) |
-| D-02 | Actual Rust/Node/pnpm/Tauri versions, IPC generator | Stable stack proposed by §12.1; pin after compatibility spike; OPEN |
-| D-03 | GPU backend/texture limits/performance baseline | WebGL baseline, optional WebGPU; measure on native WebView; OPEN |
-| D-04 | SQLite schema, snapshot interval, durability and crash checks | §14 proposals; benchmark FULL/WAL; OPEN |
-| D-05 | P0 catalog membership and P1 coverage/budget | §5.6 minimum and §9.7 starting spells; exact approved pack and provenance OPEN |
-| D-06 | Rule interpretation edge cases (Magic Missile, invisible, AoE, simultaneous effects) | explicit assisted/ruling, verify 2014 sources and ADR before automation; OPEN |
-| D-07 | Design system and UX visuals beyond spec | RU/EN, accessibility per spec; visual direction OPEN |
-| D-08 | CI provider, OS runners, signing and release licensing | GitHub Actions or equivalent, no remote configured; OPEN |
-| D-09 | OpenCode installed version/model ID | V2 profile chosen for this kit; local smoke and Kimi selection required; OPEN |
-| D-10 | Development task grouping and approval cadence | Starter backlog and one-writer workflow proposed by this kit, not a product requirement |
+| D-01 | Exact target OS versions, Windows test device and distribution/signing | **Test-host inventory recorded:** OPERATOR_PROVIDED Windows 11 Pro `10.0.26300`, build `26300`, x64; Ryzen 5 7500F, 31.61 GB RAM, RTX 4060 Ti. WebView2 `158.0.4370.33` is path-derived presence evidence. Windows 11 remains primary; native Release functionality is confirmed; formal Q3 handoff remains incomplete. Distribution/signing and older-OS matrix OPEN. macOS Apple Silicon/Linux x64 remain secondary and **no support is claimed** (§1.5, §18.2). |
+| D-02 | Actual Rust/Node/pnpm/Tauri versions and IPC generator | **S0 stack selected and locked:** Rust 1.100.0 edition 2024 stable MSVC, Node 24.18.1, pnpm 11.23.0, Tauri 2.12.7/tauri-build 2.7.6; ts-rs 12.0.1 + schemars 1.2.3 with a thin invoke adapter. Exact direct versions are in `docs/development.md`, manifests and lockfiles. Stable headless/frontend/build compatibility evidence exists; native IPC passed 10/10 checks and **ADR-001 was ACCEPTED by the operator on 2026-11-29**. |
+| D-03 | GPU backend, texture limits and performance baseline | **Native compatibility observed:** discrete RTX 4060 Ti driver `32.0.16.1088`; explicit Pixi `WebGLRenderer` implemented and compiled. Native WebGL 2.0 via ANGLE/D3D11, RTX 4060 Ti, MAX_TEXTURE_SIZE 16384, DPR 1 and renderer remount were reported. Mixed-DPI transition and complete formal screenshot evidence remain unverified. No performance baseline exists; current 6-core/31.61-GB/discrete host differs from the proposed 4-core/16-GB/integrated reference. WebGPU remains optional future work, not implemented. |
+| D-04 | SQLite schema, snapshot interval, durability and crash checks | **Disposable spike evidence:** rusqlite 0.43.0 bundled SQLite 3.54.1; WAL/FULL/FK per connection, 5000 ms timeout, Unicode reopen, rollback and genuine deferred-FK COMMIT failure tests executed. Production schema, snapshot interval, production migrations/backup/replay, crash-after-ACK, power-loss/disk-full behavior and performance decisions remain OPEN. AT-33/AT-34 NOT_VERIFIED. |
+| D-05 | P0 catalog membership and P1 coverage/budget | §5.6 minimum and §9.7 starting spells; exact approved pack and provenance OPEN. No catalog automation is claimed by S0. |
+| D-06 | Rule interpretation edge cases (Magic Missile, invisible, AoE, simultaneous effects) | Explicit assisted/ruling, verify 2014 sources and ADR before automation; OPEN. S0 implements no D&D mechanics. |
+| D-07 | Design system and UX visuals beyond spec | RU/EN and accessibility remain normative. S0 has only minimal smoke controls; visual direction, full product accessibility, Zustand/Radix/Tailwind choices remain OPEN. |
+| D-08 | CI provider, OS runners, signing and release licensing | **OPEN.** `docs/ci-plan.md` is a proposal only; no provider/workflow/runner matrix is selected or executed. `windows-latest` is not native Windows 11 integrated-GPU evidence. Signing, SBOM, licensing and release jobs remain future decisions. |
+| D-09 | OpenCode installed version/model ID | DIRECT_COMMAND observed `opencode v2.2.5`; npm 11.16.0 was also inventoried. This records the CLI environment only. Any broader operator runtime/model-selection or V1/V2 migration decision remains outside S0 product verification. |
+| D-10 | Development task grouping and approval cadence | Starter backlog and one-writer workflow remain engineering conventions, not product requirements. S0 does not authorize automatic transition to S1. |
 
-Do not treat open items as approved by this table. Record operator choices with date, source, impact and accepted ADR/task plan. Nonblocking spikes may gather evidence before a decision; no invented rules.
+Do not treat open items as approved by this table. Operator choices require an explicit source, impact and accepted ADR/task plan. Nonblocking spikes may gather evidence before a decision; no invented rules, native results, or support claims are permitted.

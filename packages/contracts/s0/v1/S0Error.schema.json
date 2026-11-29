@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "S0Error",
+  "type": "object",
+  "properties": {
+    "code": {
+      "$ref": "#/$defs/S0ErrorCode"
+    },
+    "contractVersion": {
+      "type": "integer",
+      "format": "uint16",
+      "maximum": 65535,
+      "minimum": 0
+    },
+    "message": {
+      "type": "string"
+    },
+    "requestId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "contractVersion",
+    "code",
+    "message"
+  ],
+  "$defs": {
+    "S0ErrorCode": {
+      "type": "string",
+      "enum": [
+        "MALFORMED_REQUEST",
+        "REQUEST_TOO_LARGE",
+        "UNSUPPORTED_CONTRACT_VERSION",
+        "INVALID_REQUEST_ID",
+        "PAYLOAD_TOO_LARGE",
+        "COMMIT_FAILED",
+        "REQUEST_NOT_FOUND",
+        "READ_FAILED"
+      ]
+    }
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "S0Response",
+  "type": "object",
+  "properties": {
+    "committed": {
+      "type": "boolean"
+    },
+    "contractVersion": {
+      "type": "integer",
+      "format": "uint16",
+      "maximum": 65535,
+      "minimum": 0
+    },
+    "payload": {
+      "$ref": "#/$defs/S0Payload"
+    },
+    "requestId": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "contractVersion",
+    "requestId",
+    "payload",
+    "committed"
+  ],
+  "$defs": {
+    "S0Payload": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "echo"
+            },
+            "safeInteger": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 2147483647,
+              "minimum": -2147483648
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 4096
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "text",
+            "safeInteger"
+          ]
+        }
+      ]
+    }
+  }
+}
