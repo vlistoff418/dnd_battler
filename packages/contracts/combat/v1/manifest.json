@@ -1,0 +1,34 @@
+{
+  "artifacts": {
+    "fixtures": [
+      "packages/contracts/combat/v1/fixtures/command.json",
+      "packages/contracts/combat/v1/fixtures/accepted.json",
+      "packages/contracts/combat/v1/fixtures/rejected.json",
+      "packages/contracts/combat/v1/fixtures/snapshot.json"
+    ],
+    "jsonSchemas": [
+      "packages/contracts/combat/v1/CommandEnvelope.schema.json",
+      "packages/contracts/combat/v1/CommandOutcome.schema.json",
+      "packages/contracts/combat/v1/CombatSnapshot.schema.json",
+      "packages/contracts/combat/v1/DecisionContext.schema.json",
+      "packages/contracts/combat/v1/ActionOptions.schema.json",
+      "packages/contracts/combat/v1/MovementOptions.schema.json",
+      "packages/contracts/combat/v1/TargetOptions.schema.json",
+      "packages/contracts/combat/v1/TransportError.schema.json",
+      "packages/contracts/combat/v1/QueryError.schema.json"
+    ]
+  },
+  "contract": "combat",
+  "contractVersion": 1,
+  "encounterSchemaVersion": 1,
+  "eventSchemaVersion": 1,
+  "generators": {
+    "jsonSchema": "schemars"
+  },
+  "policies": {
+    "canonicalCollections": "BTreeMap/BTreeSet or explicitly ordered Vec",
+    "revision": "unsigned 32-bit JSON integer",
+    "typescript": "not generated until the UI consumes combat DTOs",
+    "unknownFields": "reject where supported by Serde; runtime validation remains authoritative"
+  }
+}

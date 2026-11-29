@@ -1,0 +1,160 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DecisionContext",
+  "type": "object",
+  "properties": {
+    "activeTurn": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/TurnId"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "actor": {
+      "$ref": "#/$defs/ParticipantId"
+    },
+    "choices": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ChoiceDescriptor"
+      }
+    },
+    "id": {
+      "$ref": "#/$defs/DecisionId"
+    },
+    "kind": {
+      "$ref": "#/$defs/DecisionKind"
+    },
+    "revision": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "revision",
+    "actor",
+    "kind",
+    "choices"
+  ],
+  "$defs": {
+    "ChoiceDescriptor": {
+      "type": "object",
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "costs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ResourceCost"
+          }
+        },
+        "id": {
+          "$ref": "#/$defs/ChoiceId"
+        },
+        "label": {
+          "$ref": "#/$defs/LocalizedText"
+        },
+        "reasonCode": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "restrictions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "label",
+        "available",
+        "costs",
+        "restrictions"
+      ]
+    },
+    "ChoiceId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1
+    },
+    "DecisionId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1
+    },
+    "DecisionKind": {
+      "type": "string",
+      "enum": [
+        "target",
+        "reaction",
+        "ruling",
+        "custom"
+      ]
+    },
+    "LocalizedText": {
+      "type": "object",
+      "properties": {
+        "values": {
+          "type": "object",
+          "properties": {
+            "en": {
+              "type": "string"
+            },
+            "ru": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "values"
+      ]
+    },
+    "ParticipantId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1
+    },
+    "ResourceCost": {
+      "type": "object",
+      "properties": {
+        "amount": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "resource": {
+          "$ref": "#/$defs/ResourceId"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "resource",
+        "amount"
+      ]
+    },
+    "ResourceId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1
+    },
+    "TurnId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1
+    }
+  }
+}

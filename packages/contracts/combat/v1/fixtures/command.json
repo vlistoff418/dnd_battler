@@ -1,0 +1,15 @@
+{
+  "contractVersion": 1,
+  "commandId": "fixture-command",
+  "encounterId": "fixture-encounter",
+  "expectedRevision": 0,
+  "actor": null,
+  "source": {
+    "kind": "test",
+    "controllerId": "fixture-controller"
+  },
+  "correlationId": "fixture-correlation",
+  "payload": {
+    "kind": "beginInitiativeSetup"
+  }
+}

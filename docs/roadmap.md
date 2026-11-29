@@ -6,7 +6,7 @@ Status vocabulary: `NOT_STARTED`, `IN_PROGRESS`, `DONE`, `BLOCKED`, `ACCEPTED_WI
 
 ## Current state
 
-**S0-001 — ACCEPTED_WITH_LIMITATIONS** (operator-approved revised acceptance, 2026-11-29; published commit `f32d00b`). ADR-001 accepted. **Next: S1-001.** No production gameplay is implemented; all 40 original acceptance scenarios remain NOT_VERIFIED.
+**S0-001 — ACCEPTED_WITH_LIMITATIONS** (operator-approved revised acceptance, 2026-11-29; published commit `f32d00b`). ADR-001 accepted. **S1-001 — DONE** (headless implementation, 2026-11-29). **Next: S1-002.** No production gameplay or durable combat journal is implemented; all 40 original acceptance scenarios remain NOT_VERIFIED.
 
 S0 operator-provided evidence: workspace/headless Rust 21/21, frontend 7/7, native IPC 10/10, drift 12/12, frozen lockfile, typecheck/lint/fmt/Clippy/build and native Release succeeded. SQLite 7/7, version 3.54.1, WAL/FULL/FK and timeout 5000 ms verified on reopen, real deferred-FK COMMIT error 787 and rollback/no false ACK verified. Native Windows 11 Pro x64 build 26300, Ryzen 5 7500F, 31.61 GB RAM, RTX 4060 Ti driver 32.0.16.1088; WebView2 158.0.4370.33 path-derived inventory. WebGL 2 via ANGLE/D3D11, max texture 16384, DPR 1, 100×100/100 tokens, resize/remount and save/close/relaunch/load reported; keyboard operation reported. Release CSP `REJECTED_BY_CSP`; navigation/new-window denial tested in Dev. Final reported executable SHA-256 `3C97A16E1377EB43DE34A5DB9891C6877A9F99680E149941D36D4079A802FA17`.
 
@@ -26,13 +26,15 @@ Create minimal real workspace and desktop spike, generated IPC contract roundtri
 
 ### S1-001 — Domain and versioned command contracts
 
-**NOT_STARTED** · Depends on: S0-001
+**DONE** · Depends on: S0-001
 
 Build headless domain, versioned definitions/instances, commands/events, revision and idempotency, explicit ports and continuation types. Establish architecture boundaries early.
 
 - Spec: 5.1–5.3, 6.1, 12.3, 13.1–13.5; requirements: DATA-01, COM-01, ARCH-01, ARCH-02, ARCH-03, ARCH-04, ARCH-05.
 - Acceptance links: AT-02, AT-29, AT-31.
 - Task checks: Headless core compiles independently of Tauri; tests show accepted/rejected/duplicate/stale semantics; named ATs may be partial until later integration.
+- Evidence (2026-11-29): new `domain`, `combat-engine` and `test-support` crates; application gateway/read ports; 25 new headless tests (5 domain + 20 application integration) covering independent instances, immutable definitions, lifecycle, rights, pending IDs, replay/hash, accepted/rejected/duplicate/stale commands and commit-before-ACK failure. Fourteen combat-v1 generated artifacts have a real exporter/drift gate. Full workspace verification passes: fmt, Clippy `--all-targets -D warnings`, 46 tests, build, S0 drift (12 files) and combat drift (14 files). See `combat_gateway.rs`, `combat_state.rs`, `combat_contract_compat.rs` and `docs/rules/`.
+- Remaining: no dice, initiative/turn machine, ordinary combat actions, map/target automation or durable SQLite combat journal; movement/target queries explicitly require ruling. AT-02/AT-29/AT-31 evidence is partial headless coverage, so their original scenarios are not marked PASS.
 
 ### S1-002 — Dice, initiative and turn machine
 

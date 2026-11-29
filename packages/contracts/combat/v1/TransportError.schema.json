@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TransportError",
+  "type": "object",
+  "properties": {
+    "code": {
+      "$ref": "#/$defs/TransportErrorCode"
+    },
+    "message": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "code",
+    "message"
+  ],
+  "$defs": {
+    "TransportErrorCode": {
+      "type": "string",
+      "enum": [
+        "ENCOUNTER_NOT_FOUND",
+        "STORAGE",
+        "EVENT_ID_GENERATION",
+        "INVALID_STATE",
+        "CONCURRENT_MODIFICATION"
+      ]
+    }
+  }
+}

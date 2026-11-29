@@ -1,0 +1,35 @@
+{
+  "outcome": "accepted",
+  "revision": 1,
+  "events": [
+    {
+      "metadata": {
+        "schemaVersion": 1,
+        "eventId": "fixture-event-1",
+        "sequence": 1,
+        "revision": 1,
+        "encounterId": "fixture-encounter",
+        "commandId": "fixture-command",
+        "correlationId": "fixture-correlation",
+        "causationId": null,
+        "actor": null,
+        "target": null,
+        "gameTime": {
+          "round": 0,
+          "turn": null
+        },
+        "rule": null
+      },
+      "payload": {
+        "kind": "scenePhaseChanged",
+        "from": {
+          "kind": "setup"
+        },
+        "to": {
+          "kind": "initiativeSetup"
+        }
+      }
+    }
+  ],
+  "pending": []
+}

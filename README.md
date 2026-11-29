@@ -2,7 +2,7 @@
 
 Локальный desktop-симулятор боя D&D 5e (2014). Авторитетное ядро Rust, интерфейс React/TypeScript, карта PixiJS/WebGL, Tauri 2 и SQLite. Не требует облака или LLM во время игры.
 
-**Состояние:** S0-001 (compatibility spike) завершён и опубликован в `f32d00b` 29.11.2026, принят с ограничениями. ADR-001 принят. Игровое ядро и каталог ещё не реализованы. Следующая задача: S1-001. Полный статус и критерии приёмки: [дорожная карта](docs/roadmap.md).
+**Состояние:** S1-001 (domain и versioned command contracts) завершён 29.11.2026. S0-001 принят с ограничениями; ADR-001 принят. Реализованы headless domain, события/replay, revision/idempotency и command gateway с in-memory портом. Кубы, инициатива, ходы, боевые действия и production event store ещё не реализованы. Следующая задача: S1-002. Полный статус и критерии приёмки: [дорожная карта](docs/roadmap.md).
 
 ## Разработка на Windows
 
@@ -34,11 +34,12 @@ cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 cargo build --workspace --locked
-# Headless (текущие S0 crates)
-cargo test -p encounter-forge-application -p encounter-forge-persistence-sqlite --locked
-cargo clippy -p encounter-forge-application -p encounter-forge-persistence-sqlite --all-targets --locked -- -D warnings
+# Headless (S0 persistence and S1 core)
+cargo test -p encounter-forge-domain -p encounter-forge-combat-engine -p encounter-forge-application -p encounter-forge-test-support -p encounter-forge-persistence-sqlite --locked
+cargo clippy -p encounter-forge-domain -p encounter-forge-combat-engine -p encounter-forge-application -p encounter-forge-test-support -p encounter-forge-persistence-sqlite --all-targets --locked -- -D warnings
 # Generated contracts and storage
 cargo run -p encounter-forge-application --bin export-s0-contracts --locked -- --check
+cargo run -p encounter-forge-application --bin export-combat-contracts --locked -- --check
 cargo test -p encounter-forge-persistence-sqlite --test s0_sqlite --locked -- --nocapture
 # Frontend
 pnpm.cmd --filter @encounter-forge/desktop lint
@@ -47,7 +48,7 @@ pnpm.cmd --filter @encounter-forge/desktop test
 pnpm.cmd --filter @encounter-forge/desktop build
 ```
 
-Для намеренного изменения S0 Rust DTO используйте тот же exporter без `--check`, затем проверьте diff сгенерированных файлов. Для изменения IPC, SQLite, GPU или UI проверяйте соответствующие нативные сценарии: IPC success/error, сохранение → закрытие → повторный запуск → загрузка того же ID, WebGL/pan/zoom/resize/remount, RU/EN keyboard/focus, ограничения CSP/навигации. Сохраните краткие результаты; если нативный запуск невозможен, отметьте NOT_VERIFIED. Браузер не заменяет WebView.
+Для намеренного изменения Rust DTO используйте соответствующий exporter без `--check`, затем проверьте diff сгенерированных файлов. Combat v1 пока публикует JSON Schema и fixtures; TypeScript DTO будут генерироваться при подключении UI, руками их не копировать. Для изменения IPC, SQLite, GPU или UI проверяйте соответствующие нативные сценарии: IPC success/error, сохранение → закрытие → повторный запуск → загрузка того же ID, WebGL/pan/zoom/resize/remount, RU/EN keyboard/focus, ограничения CSP/навигации. Сохраните краткие результаты; если нативный запуск невозможен, отметьте NOT_VERIFIED. Браузер не заменяет WebView.
 
 ## Работа с ИИ
 

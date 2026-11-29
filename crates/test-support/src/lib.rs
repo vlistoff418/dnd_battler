@@ -1,0 +1,263 @@
+use std::collections::{BTreeMap, BTreeSet};
+
+use encounter_forge_combat_engine::{
+    ChoiceDescriptor, CombatCommand, CommandEnvelope, CommandSource, DecisionKind, EncounterState,
+    EventIdFactory, PendingResolution, PendingResolutionId, ResolutionState, ScenePhase,
+};
+use encounter_forge_domain::*;
+
+#[derive(Debug, Default)]
+pub struct SequentialEventIds;
+
+impl EventIdFactory for SequentialEventIds {
+    type Error = DomainError;
+
+    fn next_event_id(
+        &mut self,
+        encounter: &EncounterId,
+        sequence: EventSequence,
+    ) -> Result<EventId, Self::Error> {
+        EventId::new(format!("{}-event-{}", encounter.as_str(), sequence.get()))
+    }
+}
+
+pub fn id<T>(value: &str) -> T
+where
+    T: TryFrom<String, Error = DomainError>,
+{
+    T::try_from(value.to_owned()).expect("valid fixture ID")
+}
+
+pub fn definition() -> CreatureDefinition {
+    let ruleset = ruleset_5e_2014().expect("valid fixture ruleset");
+    let resource = ResourceDefinition {
+        id: id("recharge"),
+        name: LocalizedText::bilingual("Recharge", "Перезарядка"),
+        maximum: 1,
+        initial: 1,
+        reset: ResourceReset::StartOfTurn,
+    };
+    CreatureDefinition {
+        id: id("fixture-goblin"),
+        revision: DefinitionRevision::ONE,
+        ruleset: ruleset.clone(),
+        name: LocalizedText::bilingual("Fixture goblin", "Тестовый гоблин"),
+        kind: CreatureKind::Monster,
+        size: SizeCategory::Small,
+        creature_type: CreatureType::Humanoid,
+        abilities: AbilityScores {
+            strength: 8,
+            dexterity: 14,
+            constitution: 10,
+            intelligence: 10,
+            wisdom: 8,
+            charisma: 8,
+        },
+        combat_stats: CombatStats {
+            armor_class: ArmorClassProfile {
+                base: ArmorClassBase::Fixed { value: 15 },
+                modifiers: Vec::new(),
+            },
+            hit_points: HitPointDefinition {
+                base_maximum: 7,
+                formula: Some("2d6".to_owned()),
+                hit_dice: vec![HitDicePool { die: 6, count: 2 }],
+            },
+            initiative: CheckModifierModel::Derived {
+                ability: Ability::Dexterity,
+                proficiency: ProficiencyLevel::None,
+                additional_bonus: 0,
+            },
+            proficiency_bonus: ProficiencyBonusSource::Fixed { value: 2 },
+        },
+        proficiencies: ProficiencySet {
+            saving_throws: BTreeMap::new(),
+            skills: BTreeMap::new(),
+            weapons: BTreeSet::new(),
+            armor: BTreeSet::new(),
+            tools: BTreeSet::new(),
+            additional_check_bonus: 0,
+        },
+        speeds: MovementSpeeds {
+            walk: Some(30),
+            ..MovementSpeeds::default()
+        },
+        senses: Vec::new(),
+        languages: Vec::new(),
+        defenses: DefenseProfile::default(),
+        features: Vec::new(),
+        actions: Vec::new(),
+        spellcasting: Vec::new(),
+        resources: vec![resource],
+        origin: ContentProvenance {
+            pack_id: id("fixture-pack"),
+            pack_version: "1.0.0".to_owned(),
+            source_id: id("fixture-source"),
+            license: "Original test fixture; no closed-book content".to_owned(),
+            source_description: "Synthetic data used only by automated tests".to_owned(),
+            modified: false,
+            support: SupportStatus::Assisted,
+        },
+        details: CreatureDetails::Monster {
+            stat_block: MonsterStatBlock {
+                challenge_rating: Rational {
+                    numerator: 1,
+                    denominator: 4,
+                },
+                experience_points: 50,
+                fixed_saves: BTreeMap::new(),
+                fixed_skills: BTreeMap::new(),
+                published_notes: None,
+            },
+        },
+    }
+}
+
+pub fn participant(name: &str) -> EncounterParticipant {
+    let definition = definition();
+    let mut hp = HitPointState::new(definition.combat_stats.hit_points.base_maximum);
+    hp.hit_dice = definition.combat_stats.hit_points.hit_dice.clone();
+    EncounterParticipant {
+        id: id(name),
+        definition: definition.versioned_ref(),
+        faction: id("monsters"),
+        position: Some(GridPosition { x: 0, y: 0 }),
+        footprint: Footprint {
+            width_cells: 1,
+            height_cells: 1,
+        },
+        hp,
+        resources: EncounterParticipant::initial_resources(&definition)
+            .expect("valid fixture resources"),
+        economy: ActionEconomyState::default(),
+        life_state: LifeState::Alive,
+        initiative: None,
+        concentration: None,
+        token: TokenAppearance {
+            label: name.to_owned(),
+            color: "#888888".to_owned(),
+            image: None,
+            display_scale: 1,
+        },
+    }
+}
+
+pub fn pending(actor: &ParticipantId) -> PendingResolution {
+    PendingResolution {
+        id: PendingResolutionId::Reaction {
+            decision: id("reaction-1"),
+        },
+        actor: actor.clone(),
+        active_turn: Some(id("turn-1")),
+        handler: RuleHandlerRef {
+            id: id("fixture-reaction"),
+            version: HandlerVersion::ONE,
+        },
+        phase: id("await-reaction"),
+        operands: Vec::new(),
+        stack: Vec::new(),
+        decision_kind: Some(DecisionKind::Reaction),
+        allow_decline: true,
+        choices: vec![
+            ChoiceDescriptor {
+                id: id("use-reaction"),
+                label: LocalizedText::bilingual("Use reaction", "Использовать реакцию"),
+                available: true,
+                reason_code: None,
+                costs: Vec::new(),
+                restrictions: Vec::new(),
+            },
+            ChoiceDescriptor {
+                id: id("unavailable"),
+                label: LocalizedText::bilingual("Unavailable", "Недоступно"),
+                available: false,
+                reason_code: Some("FIXTURE_UNAVAILABLE".to_owned()),
+                costs: Vec::new(),
+                restrictions: Vec::new(),
+            },
+        ],
+        prompt: LocalizedText::bilingual("Choose a reaction", "Выберите реакцию"),
+    }
+}
+
+pub fn encounter_state() -> EncounterState {
+    EncounterState::new(id("encounter-1"), ruleset_5e_2014().expect("valid ruleset"))
+        .with_definition(definition())
+        .expect("valid definition")
+        .with_participant(participant("goblin-1"))
+        .expect("valid first participant")
+        .with_participant(participant("goblin-2"))
+        .expect("valid second participant")
+        .with_phase(ScenePhase::Active {
+            resolution: ResolutionState::AwaitCommand,
+        })
+}
+
+pub fn setup_state() -> EncounterState {
+    EncounterState::new(id("encounter-1"), ruleset_5e_2014().expect("valid ruleset"))
+        .with_definition(definition())
+        .expect("valid definition")
+        .with_participant(participant("goblin-1"))
+        .expect("valid first participant")
+}
+
+pub fn command(
+    command_id: &str,
+    expected_revision: u32,
+    payload: CombatCommand,
+) -> CommandEnvelope {
+    command_from(
+        command_id,
+        expected_revision,
+        payload,
+        CommandSource::Test {
+            controller_id: id("test-controller"),
+        },
+    )
+}
+
+pub fn human_command(
+    command_id: &str,
+    expected_revision: u32,
+    payload: CombatCommand,
+) -> CommandEnvelope {
+    command_from(
+        command_id,
+        expected_revision,
+        payload,
+        CommandSource::Human {
+            controller_id: id("human-controller"),
+        },
+    )
+}
+
+pub fn command_from(
+    command_id: &str,
+    expected_revision: u32,
+    payload: CombatCommand,
+    source: CommandSource,
+) -> CommandEnvelope {
+    CommandEnvelope {
+        contract_version: 1,
+        command_id: id(command_id),
+        encounter_id: id("encounter-1"),
+        expected_revision: Revision::new(expected_revision),
+        actor: None,
+        source,
+        correlation_id: id("correlation-1"),
+        payload,
+    }
+}
+
+pub fn ruling(participant: &str, hp: u32) -> CombatCommand {
+    CombatCommand::ApplyRuling {
+        ruling: encounter_forge_combat_engine::Ruling {
+            reason: "Fixture manual adjustment".to_owned(),
+            source: None,
+            operation: encounter_forge_combat_engine::RulingOperation::SetCurrentHitPoints {
+                participant: id(participant),
+                value: hp,
+            },
+        },
+    }
+}

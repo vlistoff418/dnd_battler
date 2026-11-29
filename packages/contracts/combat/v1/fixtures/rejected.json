@@ -1,0 +1,6 @@
+{
+  "outcome": "rejected",
+  "code": "COMMAND_ID_CONFLICT",
+  "details": "command ID was already used with a different payload",
+  "currentRevision": 1
+}

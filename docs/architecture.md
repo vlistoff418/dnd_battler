@@ -24,7 +24,15 @@ Operator accepted ADR-001 on 2026-11-29 after successful S0 compatibility checks
 - `packages/contracts/s0/v1`: generated JSON Schema, fixtures and manifest; do not hand-edit. Smoke report is diagnostic, not game state.
 - Security: one local `main` capability, empty permissions, `withGlobalTauri: false`, no plugins, production CSP self + local IPC only, no unsafe-eval/unsafe-inline, separate dev HMR exceptions. Window is created with trusted-origin navigation (Windows release `http://tauri.localhost`, dev `http://localhost:1420`) and denies new windows; DevTools disabled. No remote/shell/SQL/path API.
 
-## Target boundaries (incrementally implement; S0 does not implement these)
+## Current S1-001 implementation
+
+- `crates/domain`: bounded typed IDs and versions, immutable `CreatureDefinition` revisions, independently owned `EncounterParticipant` HP/resources, compositional character/monster data, centralized effect values, typed rule/handler references and provenance. Ability modifier and total-level proficiency bonus are the only automated rule calculations; their source/support records are in `docs/rules/`.
+- `crates/combat-engine`: versioned command/event DTOs, `Setup`/`InitiativeSetup`/`Active`/`Paused`/`Finished`, typed pending continuations (depth 32), pure event reduction, deterministic SHA-256 gameplay hash and replay. Event IDs are injected through `EventIdFactory`; the reducer has no RNG, I/O or clock. Setup/lifecycle, one-shot decisions and privileged HP/resource rulings are implemented; dice, initiative/turns, ordinary combat actions and damage automation are not.
+- `crates/application::combat`: `CombatCommandPort`/`CombatReadPort`, explicit controller rights, canonical payload hashes, duplicate/stale/conflict handling and an atomic `CombatRepository` batch (state + events + receipt before ACK). `InMemoryCombatRepository` is headless test infrastructure, not production durability; SQLite combat journaling remains S5-002.
+- `packages/contracts/combat/v1`: 14 generated JSON Schema/fixture/manifest artifacts from `export-combat-contracts`; combat TypeScript DTOs are intentionally not published until consumed by the UI. Movement/target queries currently return explicit `RequiresRuling`/`UnsupportedRule`, never fabricated legality.
+- AT-02, AT-29 and AT-31 have focused headless evidence only. Full original acceptance scenarios remain open; no UI, production persistence or release acceptance is implied.
+
+## Target boundaries (incrementally implement)
 
 ```text
 React UI / HumanController -> Tauri IPC -> Application / command gateway

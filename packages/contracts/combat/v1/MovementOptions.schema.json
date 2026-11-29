@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MovementOptions",
+  "type": "object",
+  "properties": {
+    "cells": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/GridPosition"
+      }
+    },
+    "reasonCodes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/QueryReasonCode"
+      }
+    },
+    "revision": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "status": {
+      "$ref": "#/$defs/ActionAvailability"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "revision",
+    "status",
+    "reasonCodes",
+    "cells"
+  ],
+  "$defs": {
+    "ActionAvailability": {
+      "type": "string",
+      "enum": [
+        "available",
+        "requiresSelection",
+        "requiresRuling",
+        "unavailable"
+      ]
+    },
+    "GridPosition": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "y": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y"
+      ]
+    },
+    "QueryReasonCode": {
+      "type": "string",
+      "enum": [
+        "INVALID_PHASE",
+        "REQUIRES_SELECTION",
+        "REQUIRES_RULING",
+        "NO_PENDING_DECISION",
+        "UNSUPPORTED_RULE"
+      ]
+    }
+  }
+}

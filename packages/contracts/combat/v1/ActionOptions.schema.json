@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ActionOptions",
+  "type": "object",
+  "properties": {
+    "actions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ActionOption"
+      }
+    },
+    "revision": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "revision",
+    "actions"
+  ],
+  "$defs": {
+    "ActionAvailability": {
+      "type": "string",
+      "enum": [
+        "available",
+        "requiresSelection",
+        "requiresRuling",
+        "unavailable"
+      ]
+    },
+    "ActionCommandKind": {
+      "type": "string",
+      "enum": [
+        "addParticipant",
+        "beginInitiativeSetup",
+        "pause",
+        "resume",
+        "finish",
+        "resolveDecision",
+        "applyRuling"
+      ]
+    },
+    "ActionOption": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "$ref": "#/$defs/ActionCommandKind"
+        },
+        "costs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ResourceCost"
+          }
+        },
+        "reasonCodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QueryReasonCode"
+          }
+        },
+        "restrictions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "selection": {
+          "$ref": "#/$defs/SelectionRequirements"
+        },
+        "status": {
+          "$ref": "#/$defs/ActionAvailability"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "command",
+        "status",
+        "reasonCodes",
+        "costs",
+        "restrictions",
+        "selection"
+      ]
+    },
+    "QueryReasonCode": {
+      "type": "string",
+      "enum": [
+        "INVALID_PHASE",
+        "REQUIRES_SELECTION",
+        "REQUIRES_RULING",
+        "NO_PENDING_DECISION",
+        "UNSUPPORTED_RULE"
+      ]
+    },
+    "ResourceCost": {
+      "type": "object",
+      "properties": {
+        "amount": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "resource": {
+          "$ref": "#/$defs/ResourceId"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "resource",
+        "amount"
+      ]
+    },
+    "ResourceId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1
+    },
+    "SelectionRequirements": {
+      "type": "object",
+      "properties": {
+        "requiresActor": {
+          "type": "boolean"
+        },
+        "requiresDefinition": {
+          "type": "boolean"
+        },
+        "requiresPath": {
+          "type": "boolean"
+        },
+        "requiresTarget": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "requiresActor",
+        "requiresDefinition",
+        "requiresTarget",
+        "requiresPath"
+      ]
+    }
+  }
+}

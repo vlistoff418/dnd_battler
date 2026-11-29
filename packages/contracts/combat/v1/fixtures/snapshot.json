@@ -1,0 +1,22 @@
+{
+  "encounterId": "fixture-encounter",
+  "ruleset": {
+    "id": "dnd-5e-2014",
+    "version": 1
+  },
+  "schemaVersion": 1,
+  "revision": 1,
+  "lastSequence": 1,
+  "phase": {
+    "kind": "initiativeSetup"
+  },
+  "participants": [],
+  "definitions": [],
+  "effects": [],
+  "pending": [],
+  "gameTime": {
+    "round": 0,
+    "turn": null
+  },
+  "canonicalHash": "693700911c99d253bd836ec2d9aa48f2fc232d22ceddb4a171817d04c3a81df6"
+}

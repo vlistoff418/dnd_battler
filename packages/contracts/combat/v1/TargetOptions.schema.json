@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TargetOptions",
+  "type": "object",
+  "properties": {
+    "reasonCodes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/QueryReasonCode"
+      }
+    },
+    "revision": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "status": {
+      "$ref": "#/$defs/ActionAvailability"
+    },
+    "targets": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ParticipantId"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "revision",
+    "status",
+    "reasonCodes",
+    "targets"
+  ],
+  "$defs": {
+    "ActionAvailability": {
+      "type": "string",
+      "enum": [
+        "available",
+        "requiresSelection",
+        "requiresRuling",
+        "unavailable"
+      ]
+    },
+    "ParticipantId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1
+    },
+    "QueryReasonCode": {
+      "type": "string",
+      "enum": [
+        "INVALID_PHASE",
+        "REQUIRES_SELECTION",
+        "REQUIRES_RULING",
+        "NO_PENDING_DECISION",
+        "UNSUPPORTED_RULE"
+      ]
+    }
+  }
+}

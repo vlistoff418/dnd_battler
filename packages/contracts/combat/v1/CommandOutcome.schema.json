@@ -1,0 +1,1463 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CommandOutcome",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CombatEvent"
+          }
+        },
+        "outcome": {
+          "type": "string",
+          "const": "accepted"
+        },
+        "pending": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PendingResolution"
+          }
+        },
+        "revision": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "outcome",
+        "revision",
+        "events",
+        "pending"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/RejectionCode"
+        },
+        "currentRevision": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "details": {
+          "type": "string"
+        },
+        "outcome": {
+          "type": "string",
+          "const": "rejected"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "outcome",
+        "code",
+        "details",
+        "currentRevision"
+      ]
+    }
+  ],
+  "$defs": {
+    "ActionEconomyState": {
+      "type": "object",
+      "properties": {
+        "actionGrants": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ActionGrant"
+          }
+        },
+        "bonusActionAvailable": {
+          "type": "boolean"
+        },
+        "movementFeetRemaining": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "objectInteractionAvailable": {
+          "type": "boolean"
+        },
+        "reactionAvailable": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "actionGrants",
+        "bonusActionAvailable",
+        "reactionAvailable",
+        "objectInteractionAvailable",
+        "movementFeetRemaining"
+      ]
+    },
+    "ActionGrant": {
+      "type": "object",
+      "properties": {
+        "allowedActionKinds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "count": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "expiresAt": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TurnId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "restrictions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "source": {
+          "$ref": "#/$defs/FeatureId"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "count",
+        "allowedActionKinds",
+        "restrictions"
+      ]
+    },
+    "ActionId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1
+    },
+    "CausationId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1
+    },
+    "ChoiceDescriptor": {
+      "type": "object",
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "costs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ResourceCost"
+          }
+        },
+        "id": {
+          "$ref": "#/$defs/ChoiceId"
+        },
+        "label": {
+          "$ref": "#/$defs/LocalizedText"
+        },
+        "reasonCode": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "restrictions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "label",
+        "available",
+        "costs",
+        "restrictions"
+      ]
+    },
+    "ChoiceId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1
+    },
+    "CombatEvent": {
+      "type": "object",
+      "properties": {
+        "metadata": {
+          "$ref": "#/$defs/EventMetadata"
+        },
+        "payload": {
+          "$ref": "#/$defs/EventPayload"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "metadata",
+        "payload"
+      ]
+    },
+    "CommandId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1
+    },
+    "ConcentrationLink": {
+      "type": "object",
+      "properties": {
+        "effect": {
+          "$ref": "#/$defs/EffectId"
+        },
+        "source": {
+          "$ref": "#/$defs/ParticipantId"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "effect",
+        "source"
+      ]
+    },
+    "ContinuationFrame": {
+      "type": "object",
+      "properties": {
+        "handler": {
+          "$ref": "#/$defs/RuleHandlerRef"
+        },
+        "operands": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ContinuationOperand"
+          }
+        },
+        "phase": {
+          "$ref": "#/$defs/HandlerPhaseId"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "handler",
+        "phase",
+        "operands"
+      ]
+    },
+    "ContinuationOperand": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "participant"
+            },
+            "participant": {
+              "$ref": "#/$defs/ParticipantId"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "participant"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "$ref": "#/$defs/ActionId"
+            },
+            "kind": {
+              "type": "string",
+              "const": "action"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "action"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "resource"
+            },
+            "resource": {
+              "$ref": "#/$defs/ResourceId"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "resource"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "position"
+            },
+            "position": {
+              "$ref": "#/$defs/GridPosition"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "position"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "integer"
+            },
+            "value": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "value"
+          ]
+        }
+      ]
+    },
+    "CorrelationId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1
+    },
+    "DeathSaveCounters": {
+      "type": "object",
+      "properties": {
+        "failures": {
+          "type": "integer",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        },
+        "successes": {
+          "type": "integer",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "successes",
+        "failures"
+      ]
+    },
+    "DecisionChoice": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "choice": {
+              "$ref": "#/$defs/ChoiceId"
+            },
+            "kind": {
+              "type": "string",
+              "const": "selected"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "choice"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "decline"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        }
+      ]
+    },
+    "DecisionId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1
+    },
+    "DecisionKind": {
+      "type": "string",
+      "enum": [
+        "target",
+        "reaction",
+        "ruling",
+        "custom"
+      ]
+    },
+    "DefinitionId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1
+    },
+    "EffectId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1
+    },
+    "EncounterId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1
+    },
+    "EncounterParticipant": {
+      "type": "object",
+      "properties": {
+        "concentration": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConcentrationLink"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "definition": {
+          "$ref": "#/$defs/VersionedDefinitionRef"
+        },
+        "economy": {
+          "$ref": "#/$defs/ActionEconomyState"
+        },
+        "faction": {
+          "$ref": "#/$defs/FactionId"
+        },
+        "footprint": {
+          "$ref": "#/$defs/Footprint"
+        },
+        "hp": {
+          "$ref": "#/$defs/HitPointState"
+        },
+        "id": {
+          "$ref": "#/$defs/ParticipantId"
+        },
+        "initiative": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InitiativeEntryId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lifeState": {
+          "$ref": "#/$defs/LifeState"
+        },
+        "position": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GridPosition"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "resources": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/ResourceState"
+          }
+        },
+        "token": {
+          "$ref": "#/$defs/TokenAppearance"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "definition",
+        "faction",
+        "footprint",
+        "hp",
+        "resources",
+        "economy",
+        "lifeState",
+        "token"
+      ]
+    },
+    "EventId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1
+    },
+    "EventMetadata": {
+      "type": "object",
+      "properties": {
+        "actor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ParticipantId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "causationId": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CausationId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "commandId": {
+          "$ref": "#/$defs/CommandId"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/CorrelationId"
+        },
+        "encounterId": {
+          "$ref": "#/$defs/EncounterId"
+        },
+        "eventId": {
+          "$ref": "#/$defs/EventId"
+        },
+        "gameTime": {
+          "$ref": "#/$defs/GameTime"
+        },
+        "revision": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "rule": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleSourceRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "schemaVersion": {
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        },
+        "sequence": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "target": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ParticipantId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "eventId",
+        "sequence",
+        "revision",
+        "encounterId",
+        "commandId",
+        "correlationId",
+        "gameTime"
+      ]
+    },
+    "EventPayload": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "participantAdded"
+            },
+            "participant": {
+              "$ref": "#/$defs/EncounterParticipant"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "participant"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "from": {
+              "$ref": "#/$defs/ScenePhase"
+            },
+            "kind": {
+              "type": "string",
+              "const": "scenePhaseChanged"
+            },
+            "to": {
+              "$ref": "#/$defs/ScenePhase"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "from",
+            "to"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "decisionOpened"
+            },
+            "pending": {
+              "$ref": "#/$defs/PendingResolution"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "pending"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "rollRequested"
+            },
+            "pending": {
+              "$ref": "#/$defs/PendingResolution"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "pending"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "choice": {
+              "$ref": "#/$defs/DecisionChoice"
+            },
+            "decision": {
+              "$ref": "#/$defs/DecisionId"
+            },
+            "kind": {
+              "type": "string",
+              "const": "decisionResolved"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "decision",
+            "choice"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "rulingApplied"
+            },
+            "ruling": {
+              "$ref": "#/$defs/Ruling"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "ruling"
+          ]
+        }
+      ]
+    },
+    "FactionId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1
+    },
+    "FeatureId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1
+    },
+    "Footprint": {
+      "type": "object",
+      "properties": {
+        "heightCells": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "widthCells": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "widthCells",
+        "heightCells"
+      ]
+    },
+    "GameTime": {
+      "type": "object",
+      "properties": {
+        "round": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "turn": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TurnId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "round"
+      ]
+    },
+    "GridPosition": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "y": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y"
+      ]
+    },
+    "HandlerId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1
+    },
+    "HandlerPhaseId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1
+    },
+    "HitDicePool": {
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "die": {
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "die",
+        "count"
+      ]
+    },
+    "HitPointState": {
+      "type": "object",
+      "properties": {
+        "baseMaximum": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "current": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "deathSaves": {
+          "$ref": "#/$defs/DeathSaveCounters"
+        },
+        "hitDice": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HitDicePool"
+          }
+        },
+        "maximumModifier": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "temporary": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "baseMaximum",
+        "maximumModifier",
+        "current",
+        "temporary",
+        "hitDice",
+        "deathSaves"
+      ]
+    },
+    "InitiativeEntryId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1
+    },
+    "LifeState": {
+      "type": "string",
+      "enum": [
+        "alive",
+        "dying",
+        "stable",
+        "dead"
+      ]
+    },
+    "LocalizedText": {
+      "type": "object",
+      "properties": {
+        "values": {
+          "type": "object",
+          "properties": {
+            "en": {
+              "type": "string"
+            },
+            "ru": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "values"
+      ]
+    },
+    "ParticipantId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1
+    },
+    "PendingResolution": {
+      "description": "Serializable continuation; no closure, future, UI reference, or hidden RNG.",
+      "type": "object",
+      "properties": {
+        "activeTurn": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TurnId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "actor": {
+          "$ref": "#/$defs/ParticipantId"
+        },
+        "allowDecline": {
+          "type": "boolean"
+        },
+        "choices": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ChoiceDescriptor"
+          }
+        },
+        "decisionKind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DecisionKind"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "handler": {
+          "$ref": "#/$defs/RuleHandlerRef"
+        },
+        "id": {
+          "$ref": "#/$defs/PendingResolutionId"
+        },
+        "operands": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ContinuationOperand"
+          }
+        },
+        "phase": {
+          "$ref": "#/$defs/HandlerPhaseId"
+        },
+        "prompt": {
+          "$ref": "#/$defs/LocalizedText"
+        },
+        "stack": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ContinuationFrame"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "actor",
+        "handler",
+        "phase",
+        "operands",
+        "stack",
+        "allowDecline",
+        "choices",
+        "prompt"
+      ]
+    },
+    "PendingResolutionId": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "roll"
+            },
+            "request": {
+              "$ref": "#/$defs/RollRequestId"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "request"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "decision": {
+              "$ref": "#/$defs/DecisionId"
+            },
+            "kind": {
+              "type": "string",
+              "const": "decision"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "decision"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "decision": {
+              "$ref": "#/$defs/DecisionId"
+            },
+            "kind": {
+              "type": "string",
+              "const": "reaction"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "decision"
+          ]
+        }
+      ]
+    },
+    "RejectionCode": {
+      "type": "string",
+      "enum": [
+        "UNSUPPORTED_CONTRACT_VERSION",
+        "ENCOUNTER_MISMATCH",
+        "UNKNOWN_ACTOR",
+        "UNAUTHORIZED",
+        "REVISION_CONFLICT",
+        "COMMAND_ID_CONFLICT",
+        "INVALID_PHASE",
+        "DUPLICATE_PARTICIPANT",
+        "UNKNOWN_DEFINITION",
+        "INVALID_PARTICIPANT",
+        "DECISION_NOT_PENDING",
+        "DECISION_ACTOR_MISMATCH",
+        "INVALID_CHOICE",
+        "UNKNOWN_RESOURCE",
+        "INVALID_RULING",
+        "STATE_OVERFLOW"
+      ]
+    },
+    "ResolutionState": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "state": {
+              "type": "string",
+              "const": "awaitCommand"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "state"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "handler": {
+              "$ref": "#/$defs/RuleHandlerRef"
+            },
+            "phase": {
+              "$ref": "#/$defs/HandlerPhaseId"
+            },
+            "state": {
+              "type": "string",
+              "const": "resolving"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "handler",
+            "phase"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "request": {
+              "$ref": "#/$defs/RollRequestId"
+            },
+            "state": {
+              "type": "string",
+              "const": "awaitRoll"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "request"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "decision": {
+              "$ref": "#/$defs/DecisionId"
+            },
+            "state": {
+              "type": "string",
+              "const": "awaitDecision"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "decision"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "decision": {
+              "$ref": "#/$defs/DecisionId"
+            },
+            "state": {
+              "type": "string",
+              "const": "awaitReaction"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "decision"
+          ]
+        }
+      ]
+    },
+    "ResourceCost": {
+      "type": "object",
+      "properties": {
+        "amount": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "resource": {
+          "$ref": "#/$defs/ResourceId"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "resource",
+        "amount"
+      ]
+    },
+    "ResourceId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1
+    },
+    "ResourceState": {
+      "type": "object",
+      "properties": {
+        "current": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "maximum": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "current",
+        "maximum"
+      ]
+    },
+    "RollRequestId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1
+    },
+    "RuleHandlerRef": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/HandlerId"
+        },
+        "version": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "version"
+      ]
+    },
+    "RuleId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1
+    },
+    "RuleSourceRef": {
+      "type": "object",
+      "properties": {
+        "edition": {
+          "type": "string"
+        },
+        "rule": {
+          "$ref": "#/$defs/RuleId"
+        },
+        "section": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/SourceId"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "rule",
+        "source",
+        "edition",
+        "section"
+      ]
+    },
+    "RulesetId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1
+    },
+    "Ruling": {
+      "type": "object",
+      "properties": {
+        "operation": {
+          "$ref": "#/$defs/RulingOperation"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleSourceRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "reason",
+        "operation"
+      ]
+    },
+    "RulingOperation": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "setCurrentHitPoints"
+            },
+            "participant": {
+              "$ref": "#/$defs/ParticipantId"
+            },
+            "value": {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "participant",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "setResourceCharges"
+            },
+            "participant": {
+              "$ref": "#/$defs/ParticipantId"
+            },
+            "resource": {
+              "$ref": "#/$defs/ResourceId"
+            },
+            "value": {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "participant",
+            "resource",
+            "value"
+          ]
+        }
+      ]
+    },
+    "ScenePhase": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "setup"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "initiativeSetup"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "active"
+            },
+            "resolution": {
+              "$ref": "#/$defs/ResolutionState"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "resolution"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "paused"
+            },
+            "resolution": {
+              "$ref": "#/$defs/ResolutionState"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "resolution"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "finished"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        }
+      ]
+    },
+    "SourceId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1
+    },
+    "TokenAppearance": {
+      "type": "object",
+      "properties": {
+        "color": {
+          "type": "string"
+        },
+        "displayScale": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "image": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "color",
+        "displayScale"
+      ]
+    },
+    "TurnId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1
+    },
+    "VersionedDefinitionRef": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/DefinitionId"
+        },
+        "revision": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "ruleset": {
+          "$ref": "#/$defs/RulesetId"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "revision",
+        "ruleset"
+      ]
+    }
+  }
+}

@@ -771,10 +771,27 @@ checksum = "4ef6b89e5b37196644d8796de5268852ff179b44e96276cf4290264843743bb7"
 name = "encounter-forge-application"
 version = "0.1.0"
 dependencies = [
+ "encounter-forge-combat-engine",
+ "encounter-forge-domain",
+ "encounter-forge-test-support",
+ "hex",
  "schemars 1.2.3",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "ts-rs",
+]
+
+[[package]]
+name = "encounter-forge-combat-engine"
+version = "0.1.0"
+dependencies = [
+ "encounter-forge-domain",
+ "hex",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
 ]
 
 [[package]]
@@ -788,6 +805,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "encounter-forge-domain"
+version = "0.1.0"
+dependencies = [
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "encounter-forge-persistence-sqlite"
 version = "0.1.0"
 dependencies = [
@@ -795,6 +821,14 @@ dependencies = [
  "rusqlite",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "encounter-forge-test-support"
+version = "0.1.0"
+dependencies = [
+ "encounter-forge-combat-engine",
+ "encounter-forge-domain",
 ]
 
 [[package]]

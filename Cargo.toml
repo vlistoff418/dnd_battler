@@ -2,7 +2,10 @@
 members = [
     "apps/desktop/src-tauri",
     "crates/application",
+    "crates/combat-engine",
+    "crates/domain",
     "crates/persistence-sqlite",
+    "crates/test-support",
 ]
 resolver = "3"
 
