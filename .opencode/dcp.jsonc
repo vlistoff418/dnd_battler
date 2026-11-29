@@ -1,3 +1,4 @@
+
 {
   "$schema": "https://raw.githubusercontent.com/Tarquinen/opencode-dynamic-context-pruning/v3.2.0/dcp.schema.json",
   "enabled": true,
@@ -8,15 +9,13 @@
   },
   "turnProtection": {
     "enabled": true,
-    "turns": 6
+    "turns": 3
   },
   "protectedFilePatterns": [
     "**/AGENTS.md",
-    "**/README.md",
     "**/docs/spec/**",
     "**/docs/architecture.md",
-    "**/docs/roadmap.md",
-    "**/docs/rules/**"
+    "**/docs/roadmap.md"
   ],
   "compress": {
     "mode": "range",
@@ -27,5 +26,14 @@
       "edit",
       "question"
     ]
+  },
+  "strategies": {
+    "deduplication": {
+      "enabled": true
+    },
+    "purgeErrors": {
+      "enabled": true,
+      "turns": 4
+    }
   }
 }

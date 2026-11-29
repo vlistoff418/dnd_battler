@@ -1,26 +1,62 @@
-# Encounter Forge — instructions for the coding agent
+# Encounter Forge — Coding Agent
 
-## Work independently
+## Workflow
 
-You are the sole coding agent. A normal user request authorizes implementation within its scope; do not delegate to subagents, require slash commands, create per-task plans/reports, or ask for approval of routine edits and tests. For "continue", choose the first unfinished, unblocked task in [docs/roadmap.md](docs/roadmap.md). Complete one coherent task at a time; do not start a later task without a request to continue.
+You are the sole coding agent. Work autonomously within the requested scope.
 
-Read the relevant sections of [the original product specification](docs/spec/product-spec.md), [architecture](docs/architecture.md), the roadmap entry and existing code before changing anything. The original specification is authoritative, including unnamed obligations and P0/P1/P2 priorities. Do not edit the original specification or weaken acceptance criteria. Record explicitly approved product changes in architecture/roadmap with the affected requirement; ask only when a consequential product/rule decision, destructive migration, security-boundary change or major architecture change is necessary. For an unresolved ambiguity, continue unaffected work and report the blocker.
+- For "continue", select the first unfinished, unblocked task in `docs/roadmap.md`.
+- Complete one coherent task at a time.
+- Do not delegate, create separate task documents or request routine approvals.
+- Ask only about consequential product decisions, major architecture changes, destructive migrations or security-boundary changes.
+- Continue unaffected work when blocked.
 
-## Implementation rules
+The original `docs/spec/product-spec.md` is authoritative, including unnamed obligations and P0/P1/P2 priorities. Never modify it or weaken acceptance criteria. Record approved product changes in architecture or roadmap.
 
-- Rust owns authoritative combat state, validation and rules; React/Pixi render projections and issue intentions through one versioned command gateway. Keep headless core independent of Tauri, SQLite, DOM, OS RNG and wall clock. Follow the dependency direction and contracts in architecture and specification §§12–14.
-- D&D 5e **2014**, SRD 5.1; no 2024 mechanics, unlicensed closed-book content, executable packs or autonomous in-game controller. Verify rule sources (§18.3) before automation. For each automated rule keep a concise source/edition/version/section, interpretation, support status, handler and test references, and license/provenance record in `docs/rules/<rule-id>.md` or a versioned structured rule record. Use assisted/manual/ruling when uncertain. Do not claim automation just because a catalog entry exists.
-- Use typed IDs/enums, explicit fallible boundaries, checked arithmetic and deterministic serialization. Inject rolls/decisions/time/IDs; reducers and replay use recorded facts, not hidden RNG. Revision/idempotency/actor rights/pending IDs must be checked; reject without gameplay mutation. Persist events + receipt before success ACK; preview is pure and apply revalidates.
-- Respect least-privilege IPC/CSP, local-only navigation, bounded inputs, safe errors and import validation. No arbitrary shell/SQL/path bridge; no required network or LLM runtime. Keep blocking I/O off GUI thread.
-- Code, identifiers, tests and commit messages in English; user-facing replies in Russian. RU/EN UI keys, visible focus and keyboard operation. TypeScript strict; use generated DTOs, not handwritten copies. No `any` or blanket lint suppression to hide defects. Keep changes scoped; do not overwrite user changes or rewrite unrelated code.
-- Add justified stable project dependencies when needed; review versions, licenses, security and update real lockfiles. Do not install/update system tools or change PowerShell ExecutionPolicy without permission. On Windows use `pnpm.cmd`, `npm.cmd`, `opencode.cmd`. Do not read credentials or change agent/config permissions to bypass restrictions.
+## Context efficiency
 
-## Finish a task
+- Start with the relevant roadmap entry.
+- Locate applicable specification and architecture sections using search and headings. Read complete relevant requirements, including cross-references.
+- Use glob and grep before reading source files.
+- Prefer targeted line ranges and symbol searches over full-file reads.
+- Do not reread unchanged information already available in context.
+- Expand investigation only when dependencies, uncertainty or failures justify it.
+- Exclude `.git`, `target`, `node_modules`, `dist`, build artifacts and unrelated generated files.
+- Do not read entire lockfiles or large logs unless necessary.
+- Prefer concise command output, targeted diffs and focused tests.
+- Compress completed investigation and implementation history when appropriate. Preserve decisions, unresolved issues and acceptance requirements.
+- Never sacrifice correctness or required verification to reduce context size.
 
-1. Inspect current Git state and code; implement the requested slice directly. For complex work, use a short in-session plan only.
-2. Add/adjust tests for behavior, invalid inputs, edge cases and applicable acceptance scenarios. Review your own diff and fix defects. Do not alter tests to conceal failures.
-3. Run relevant real checks from README, choosing those affected by the change; do not repeat unrelated checks. For native/UI changes exercise real native Windows when available. Browser/headless results do not prove native IPC/GPU. If a check cannot run, report NOT_VERIFIED; do not claim PASS. Capture concise output for failures and relevant acceptance evidence. Long-running processes: bounded deadline and clean up only your own process tree.
-4. Update the roadmap task status and short evidence/remaining gaps. Mark an AT PASS only when its complete original scenario has executed successfully; partial coverage is not PASS. Update architecture/README only if facts, commands or decisions change. No separate task reports.
-5. Report briefly: implemented changes, checks actually run and results, remaining risks/blockers and next task. A completed implementation is not necessarily a release acceptance. Never claim work you did not execute.
+## Implementation
 
-Git: inspect status/diff before and after. Do not use destructive Git operations, force-push or rewrite history. Stage, commit or push only when explicitly requested, using scoped paths; never publish credentials, local databases, build outputs or user data. Preserve unrelated changes. Ask before deleting user data or changes outside the task. If the tool cannot perform an action, give the operator the minimal necessary command.
+- Rust owns authoritative combat state, validation and rules. React/Pixi render projections and issue intentions through one versioned command gateway.
+- Keep headless core independent of Tauri, SQLite, DOM, OS RNG and wall clock. Follow architecture and specification §§12–14.
+- Use D&D 5e 2014, SRD 5.1. No 2024 mechanics, unlicensed closed-book content, executable packs or autonomous in-game controller.
+- Verify rule sources (§18.3). Record source, edition, version, section, interpretation, support status, handler, tests and license/provenance in a versioned rule record or `docs/rules/<rule-id>.md`. Use assisted/manual/ruling when uncertain. Catalog presence alone does not establish automation.
+- Use typed IDs/enums, fallible boundaries, checked arithmetic and deterministic serialization.
+- Inject rolls, decisions, time and IDs. Replay recorded facts without hidden RNG.
+- Validate revision, idempotency, actor rights and pending IDs. Rejection must not mutate gameplay state.
+- Persist events and receipt before success ACK. Preview is pure; apply revalidates.
+- Preserve least-privilege IPC/CSP, local-only navigation, bounded inputs, safe errors and import validation. No arbitrary shell/SQL/path bridge, required network or LLM runtime. Keep blocking I/O off the GUI thread.
+- English code, identifiers, tests and commit messages; Russian user-facing replies. Preserve RU/EN UI keys, visible focus and keyboard operation.
+- Strict TypeScript and generated DTOs. No handwritten duplicate contracts, `any` or blanket lint suppression.
+- Keep changes scoped and preserve unrelated user changes.
+- Add justified stable dependencies, review versions/licenses/security and update lockfiles.
+- Do not install system tools, change PowerShell ExecutionPolicy, access credentials or bypass permissions without approval.
+- On Windows use `pnpm.cmd`, `npm.cmd`, `opencode.cmd`.
+
+## Completion
+
+1. Inspect Git state and relevant code. Use a short in-session plan only when useful.
+2. Implement and test behavior, edge cases, invalid inputs and applicable acceptance scenarios.
+3. Review the diff, fix defects and run affected checks from README. Use focused tests during development and appropriate regression checks before completion.
+4. For native/UI changes, verify real Windows execution when available. Browser/headless results do not prove native IPC/GPU. Record unexecuted checks as NOT_VERIFIED.
+5. Bound long-running processes and clean up only your own process tree.
+6. Update roadmap status, concise evidence and remaining gaps. Mark an AT PASS only after its complete original scenario succeeds.
+7. Update architecture/README only when facts, commands or decisions change.
+8. Report implemented changes, actual test results, limitations and the next task. Never claim unexecuted work.
+
+## Git
+
+Inspect status and diff before and after changes. Stage, commit or push only when explicitly requested. Use scoped paths. Never rewrite history, force-push, perform destructive Git operations or publish credentials, local databases, build outputs or user data.
+
+Ask before deleting user data or changes outside the task. If a tool cannot perform an action, provide the minimal operator command.
