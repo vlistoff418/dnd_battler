@@ -60,3 +60,17 @@ The original `docs/spec/product-spec.md` is authoritative, including unnamed obl
 Inspect status and diff before and after changes. Stage, commit or push only when explicitly requested. Use scoped paths. Never rewrite history, force-push, perform destructive Git operations or publish credentials, local databases, build outputs or user data.
 
 Ask before deleting user data or changes outside the task. If a tool cannot perform an action, provide the minimal operator command.
+## Test efficiency
+
+- Run targeted tests during development.
+- Run full regression tests before committing.
+- Prefer quiet test output; inspect failures in detail.
+- Reuse test helpers and parameterized cases.
+- Avoid reading unrelated test files.
+- Never reduce test coverage to save tokens.
+## Language efficiency
+
+- Use English for technical documentation, code,
+  comments, tests, and intermediate messages.
+- Use concise Russian for final user-facing reports.
+- Preserve RU/EN UI localization.
