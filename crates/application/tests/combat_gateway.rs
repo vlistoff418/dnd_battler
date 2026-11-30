@@ -482,6 +482,10 @@ struct FailingRepository {
 impl CombatRepository for FailingRepository {
     type Error = &'static str;
 
+    fn create(&mut self, record: EncounterRecord) -> Result<(), Self::Error> {
+        self.inner.create(record)
+    }
+
     fn load(&self, encounter: &EncounterId) -> Result<Option<EncounterRecord>, Self::Error> {
         self.inner.load(encounter)
     }

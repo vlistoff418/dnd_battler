@@ -2,15 +2,17 @@ use std::{fmt, str::FromStr};
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Deserializer, Serialize};
+use ts_rs::TS;
 
 use crate::DomainError;
 
 pub const MAX_ID_CHARS: usize = 128;
 
 macro_rules! typed_id {
-    ($name:ident, $kind:literal) => {
-        #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
+    ($name:ident, $kind:literal, $ts_export:literal) => {
+        #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema, TS)]
         #[serde(transparent)]
+        #[ts(export_to = $ts_export)]
         pub struct $name(#[schemars(length(min = 1, max = 128))] String);
 
         impl $name {
@@ -81,38 +83,42 @@ macro_rules! typed_id {
     };
 }
 
-typed_id!(ActionId, "action");
-typed_id!(ChoiceId, "choice");
-typed_id!(CausationId, "causation");
-typed_id!(ClassId, "class");
-typed_id!(CommandId, "command");
-typed_id!(ConditionId, "condition");
-typed_id!(ContentPackId, "content pack");
-typed_id!(ControllerId, "controller");
-typed_id!(CorrelationId, "correlation");
-typed_id!(DecisionId, "decision");
-typed_id!(DefinitionId, "definition");
-typed_id!(EffectId, "effect");
-typed_id!(EncounterId, "encounter");
-typed_id!(EventId, "event");
-typed_id!(FactionId, "faction");
-typed_id!(FeatureId, "feature");
-typed_id!(HandlerId, "rule handler");
-typed_id!(HandlerPhaseId, "handler phase");
-typed_id!(InitiativeEntryId, "initiative entry");
-typed_id!(ItemId, "item");
-typed_id!(LanguageId, "language");
-typed_id!(MapId, "map");
-typed_id!(ParticipantId, "participant");
-typed_id!(ResourceId, "resource");
-typed_id!(RollContextId, "roll context");
-typed_id!(RollRequestId, "roll request");
-typed_id!(RuleId, "rule");
-typed_id!(RulesetId, "ruleset");
-typed_id!(SourceId, "source");
-typed_id!(SpellId, "spell");
-typed_id!(SubclassId, "subclass");
-typed_id!(TurnId, "turn");
+typed_id!(ActionId, "action", "ActionId.ts");
+typed_id!(ChoiceId, "choice", "ChoiceId.ts");
+typed_id!(CausationId, "causation", "CausationId.ts");
+typed_id!(ClassId, "class", "ClassId.ts");
+typed_id!(CommandId, "command", "CommandId.ts");
+typed_id!(ConditionId, "condition", "ConditionId.ts");
+typed_id!(ContentPackId, "content pack", "ContentPackId.ts");
+typed_id!(ControllerId, "controller", "ControllerId.ts");
+typed_id!(CorrelationId, "correlation", "CorrelationId.ts");
+typed_id!(DecisionId, "decision", "DecisionId.ts");
+typed_id!(DefinitionId, "definition", "DefinitionId.ts");
+typed_id!(EffectId, "effect", "EffectId.ts");
+typed_id!(EncounterId, "encounter", "EncounterId.ts");
+typed_id!(EventId, "event", "EventId.ts");
+typed_id!(FactionId, "faction", "FactionId.ts");
+typed_id!(FeatureId, "feature", "FeatureId.ts");
+typed_id!(HandlerId, "rule handler", "HandlerId.ts");
+typed_id!(HandlerPhaseId, "handler phase", "HandlerPhaseId.ts");
+typed_id!(
+    InitiativeEntryId,
+    "initiative entry",
+    "InitiativeEntryId.ts"
+);
+typed_id!(ItemId, "item", "ItemId.ts");
+typed_id!(LanguageId, "language", "LanguageId.ts");
+typed_id!(MapId, "map", "MapId.ts");
+typed_id!(ParticipantId, "participant", "ParticipantId.ts");
+typed_id!(ResourceId, "resource", "ResourceId.ts");
+typed_id!(RollContextId, "roll context", "RollContextId.ts");
+typed_id!(RollRequestId, "roll request", "RollRequestId.ts");
+typed_id!(RuleId, "rule", "RuleId.ts");
+typed_id!(RulesetId, "ruleset", "RulesetId.ts");
+typed_id!(SourceId, "source", "SourceId.ts");
+typed_id!(SpellId, "spell", "SpellId.ts");
+typed_id!(SubclassId, "subclass", "SubclassId.ts");
+typed_id!(TurnId, "turn", "TurnId.ts");
 
 #[cfg(test)]
 mod tests {

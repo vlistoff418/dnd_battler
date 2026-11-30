@@ -12,7 +12,8 @@ pub use policy::{
 };
 pub use ports::{
     CombatCommandPort, CombatReadPort, CombatRepository, CommandReceipt, CommitBatch,
-    EncounterRecord, InMemoryCombatRepository, QueryError, TransportError, TransportErrorCode,
+    EncounterRecord, EncounterSummary, InMemoryCombatRepository, QueryError, TransportError,
+    TransportErrorCode, validate_commit,
 };
 pub use query::{
     ActionAvailability, ActionCommandKind, ActionOption, ActionOptions, ActionQuery, CoverEstimate,

@@ -2,6 +2,7 @@ use std::collections::BTreeSet;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use crate::{DefinitionRevision, DomainError, GridPosition, LocalizedText, MapId};
 
@@ -18,9 +19,10 @@ const MILLI_FEET_PER_FOOT: i32 = 1000;
 /// Fixed-point world coordinate in thousandths of a foot. Used for walls,
 /// areas and rays; combat logic never uses screen pixels (spec §4.2).
 #[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema, TS,
 )]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export_to = "WorldPoint.ts")]
 pub struct WorldPoint {
     pub x_mft: i32,
     pub y_mft: i32,
@@ -57,9 +59,10 @@ fn clamp_i64_to_i32(value: i64) -> i32 {
 /// An undirected wall between two orthogonally adjacent cells. Endpoints are
 /// normalized so `a < b` in cell ordering; construct via [`GridEdge::between`].
 #[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema, TS,
 )]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export_to = "GridEdge.ts")]
 pub struct GridEdge {
     pub a: GridPosition,
     pub b: GridPosition,
@@ -82,8 +85,9 @@ impl GridEdge {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export_to = "MapGrid.ts")]
 pub struct MapGrid {
     pub cell_size_ft: u32,
     pub width_cells: u32,
@@ -132,8 +136,9 @@ impl MapGrid {
 
 /// Display calibration for an imported background image. Purely presentational:
 /// combat geometry never depends on pixels (spec §4.1–4.2).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export_to = "GridCalibration.ts")]
 pub struct GridCalibration {
     pub cell_size_px: u32,
     pub offset_x_px: i32,
@@ -182,8 +187,9 @@ impl GridCalibration {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export_to = "MapAssetRef.ts")]
 pub struct MapAssetRef {
     pub content_hash: String,
     pub width_px: u32,
@@ -212,8 +218,9 @@ impl MapAssetRef {
 
 /// Scene map: grid, optional background asset with calibration, and the
 /// terrain/wall layers stored independently of any image (spec §4.1–4.3).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export_to = "MapDefinition.ts")]
 pub struct MapDefinition {
     pub id: MapId,
     pub revision: DefinitionRevision,
@@ -285,8 +292,9 @@ impl MapDefinition {
 /// Cover degrees from the 2014 rules (half / three-quarters / full). P0 never
 /// derives a degree automatically; the geometric helper only reports ray
 /// obstructions, and degrees are assigned by the operator (spec §4.5).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export_to = "CoverDegree.ts")]
 pub enum CoverDegree {
     Half,
     ThreeQuarters,

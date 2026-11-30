@@ -10,5 +10,12 @@ tauri-build = { version = "=2.7.6", features = [] }
 
 [dependencies]
 encounter-forge-application = { path = "../../../crates/application" }
+encounter-forge-combat-engine = { path = "../../../crates/combat-engine" }
+encounter-forge-domain = { path = "../../../crates/domain" }
 encounter-forge-persistence-sqlite = { path = "../../../crates/persistence-sqlite" }
+getrandom = "=0.3.4"
 tauri = { version = "=2.12.7", features = [] }
+
+[dev-dependencies]
+serde_json = "=1.0.154"
+tempfile = "=3.27.0"

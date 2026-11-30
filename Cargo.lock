@@ -794,6 +794,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
+ "ts-rs",
 ]
 
 [[package]]
@@ -801,9 +802,14 @@ name = "encounter-forge-desktop"
 version = "0.1.0"
 dependencies = [
  "encounter-forge-application",
+ "encounter-forge-combat-engine",
+ "encounter-forge-domain",
  "encounter-forge-persistence-sqlite",
+ "getrandom 0.3.4",
+ "serde_json",
  "tauri",
  "tauri-build",
+ "tempfile",
 ]
 
 [[package]]
@@ -813,6 +819,7 @@ dependencies = [
  "schemars 1.2.3",
  "serde",
  "serde_json",
+ "ts-rs",
 ]
 
 [[package]]
@@ -820,6 +827,9 @@ name = "encounter-forge-persistence-sqlite"
 version = "0.1.0"
 dependencies = [
  "encounter-forge-application",
+ "encounter-forge-combat-engine",
+ "encounter-forge-domain",
+ "encounter-forge-test-support",
  "rusqlite",
  "serde_json",
  "tempfile",

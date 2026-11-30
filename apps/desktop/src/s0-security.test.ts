@@ -105,15 +105,31 @@ describe("S0 static Tauri security configuration", () => {
     expect(readText("../src-tauri/Cargo.toml")).not.toMatch(/tauri-plugin-/i);
   });
 
-  it("registers only the two typed S0 application commands", () => {
+  it("registers only the typed S0 and combat application commands", () => {
     const mainSource = readText("../src-tauri/src/main.rs");
-    const handler = mainSource.match(/generate_handler!\[([^\]]*)\]/);
+    const handler = mainSource.match(/generate_handler!\[([^\]]*)\]/s);
     const commands = (handler?.[1] ?? "")
       .split(",")
       .map((command) => command.trim())
       .filter(Boolean);
 
-    expect(commands).toEqual(["s0_ipc::s0_commit", "s0_ipc::s0_load"]);
+    expect(commands).toEqual([
+      "s0_ipc::s0_commit",
+      "s0_ipc::s0_load",
+      "combat_ipc::combat_definitions",
+      "combat_ipc::combat_demo_map",
+      "combat_ipc::combat_demo_participant",
+      "combat_ipc::combat_create_encounter",
+      "combat_ipc::combat_list_encounters",
+      "combat_ipc::combat_snapshot",
+      "combat_ipc::combat_events",
+      "combat_ipc::combat_legal_actions",
+      "combat_ipc::combat_reachable_cells",
+      "combat_ipc::combat_preview_move",
+      "combat_ipc::combat_estimate_cover",
+      "combat_ipc::combat_valid_targets",
+      "combat_ipc::combat_submit",
+    ]);
     expect(mainSource).not.toMatch(/\.plugin\s*\(/);
   });
 });

@@ -1,10 +1,11 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Deserializer, Serialize};
+use ts_rs::TS;
 
 use crate::{DefinitionId, DomainError, RulesetId};
 
 macro_rules! ordinal_value {
-    ($name:ident) => {
+    ($name:ident, $ts_export:literal) => {
         #[derive(
             Debug,
             Default,
@@ -18,8 +19,10 @@ macro_rules! ordinal_value {
             Serialize,
             Deserialize,
             JsonSchema,
+            TS,
         )]
         #[serde(transparent)]
+        #[ts(export_to = $ts_export)]
         pub struct $name(u32);
 
         impl $name {
@@ -43,15 +46,16 @@ macro_rules! ordinal_value {
     };
 }
 
-ordinal_value!(Revision);
-ordinal_value!(EventSequence);
+ordinal_value!(Revision, "Revision.ts");
+ordinal_value!(EventSequence, "EventSequence.ts");
 
 macro_rules! positive_version {
-    ($name:ident, $kind:literal) => {
+    ($name:ident, $kind:literal, $ts_export:literal) => {
         #[derive(
-            Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema,
+            Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema, TS,
         )]
         #[serde(transparent)]
+        #[ts(export_to = $ts_export)]
         pub struct $name(u32);
 
         impl $name {
@@ -81,15 +85,20 @@ macro_rules! positive_version {
     };
 }
 
-positive_version!(DefinitionRevision, "definition revision");
-positive_version!(HandlerVersion, "handler version");
-positive_version!(RulesetVersion, "ruleset version");
-positive_version!(SchemaVersion, "schema version");
+positive_version!(
+    DefinitionRevision,
+    "definition revision",
+    "DefinitionRevision.ts"
+);
+positive_version!(HandlerVersion, "handler version", "HandlerVersion.ts");
+positive_version!(RulesetVersion, "ruleset version", "RulesetVersion.ts");
+positive_version!(SchemaVersion, "schema version", "SchemaVersion.ts");
 
 #[derive(
-    Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
+    Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema, TS,
 )]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export_to = "VersionedDefinitionRef.ts")]
 pub struct VersionedDefinitionRef {
     pub id: DefinitionId,
     pub revision: DefinitionRevision,
@@ -97,18 +106,20 @@ pub struct VersionedDefinitionRef {
 }
 
 #[derive(
-    Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
+    Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema, TS,
 )]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export_to = "RulesetRef.ts")]
 pub struct RulesetRef {
     pub id: RulesetId,
     pub version: RulesetVersion,
 }
 
 #[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema, TS,
 )]
 #[serde(rename_all = "camelCase")]
+#[ts(export_to = "Language.ts")]
 pub enum Language {
     En,
     Ru,

@@ -7,6 +7,7 @@ use std::collections::BTreeSet;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use crate::{Ability, ActionId, DamageType, DomainError, LocalizedText, ResourceId, SupportStatus};
 
@@ -14,8 +15,9 @@ use crate::{Ability, ActionId, DamageType, DomainError, LocalizedText, ResourceI
 pub const MAX_ATTACK_DICE_GROUPS: usize = 8;
 pub const MAX_DAMAGE_COMPONENTS: usize = 8;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export_to = "DamageDice.ts")]
 pub struct DamageDice {
     pub sides: u16,
     pub count: u16,
@@ -32,8 +34,9 @@ impl DamageDice {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export_to = "DamageComponent.ts")]
 pub struct DamageComponent {
     pub dice: Vec<DamageDice>,
     pub flat_bonus: i32,
@@ -60,20 +63,22 @@ impl DamageComponent {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export_to = "AttackKind.ts")]
 pub enum AttackKind {
     MeleeWeapon,
     RangedWeapon,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(
     tag = "kind",
     rename_all = "camelCase",
     rename_all_fields = "camelCase",
     deny_unknown_fields
 )]
+#[ts(export_to = "AttackBonusModel.ts")]
 pub enum AttackBonusModel {
     /// Computed from the ability score; `ability: None` uses the default
     /// (STR melee/thrown, DEX ranged; finesse allows an explicit choice).
@@ -87,9 +92,10 @@ pub enum AttackBonusModel {
 }
 
 #[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema, TS,
 )]
 #[serde(rename_all = "camelCase")]
+#[ts(export_to = "WeaponProperty.ts")]
 pub enum WeaponProperty {
     Ammunition,
     Finesse,
@@ -103,8 +109,9 @@ pub enum WeaponProperty {
     Special,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export_to = "AttackProfile.ts")]
 pub struct AttackProfile {
     pub id: ActionId,
     pub name: LocalizedText,

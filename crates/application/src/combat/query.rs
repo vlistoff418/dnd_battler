@@ -7,9 +7,11 @@ use encounter_forge_domain::{
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export_to = "ActionQuery.ts")]
 pub struct ActionQuery {
     pub encounter_id: EncounterId,
     pub expected_revision: Revision,
@@ -17,8 +19,9 @@ pub struct ActionQuery {
     pub source: CommandSource,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export_to = "ActionCommandKind.ts")]
 pub enum ActionCommandKind {
     AddParticipant,
     SetMap,
@@ -41,8 +44,9 @@ pub enum ActionCommandKind {
     ApplyRuling,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export_to = "ActionAvailability.ts")]
 pub enum ActionAvailability {
     Available,
     RequiresSelection,
@@ -50,8 +54,9 @@ pub enum ActionAvailability {
     Unavailable,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+#[ts(export_to = "QueryReasonCode.ts")]
 pub enum QueryReasonCode {
     InvalidPhase,
     RequiresSelection,
@@ -64,8 +69,9 @@ pub enum QueryReasonCode {
     MovementBlocked,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export_to = "SelectionRequirements.ts")]
 pub struct SelectionRequirements {
     pub requires_actor: bool,
     pub requires_definition: bool,
@@ -73,8 +79,9 @@ pub struct SelectionRequirements {
     pub requires_path: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export_to = "ActionOption.ts")]
 pub struct ActionOption {
     pub command: ActionCommandKind,
     pub status: ActionAvailability,
@@ -102,30 +109,34 @@ impl ActionOption {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export_to = "ActionOptions.ts")]
 pub struct ActionOptions {
     pub revision: Revision,
     pub actions: Vec<ActionOption>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export_to = "MovementQuery.ts")]
 pub struct MovementQuery {
     pub encounter_id: EncounterId,
     pub expected_revision: Revision,
     pub actor: ParticipantId,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export_to = "ReachableCell.ts")]
 pub struct ReachableCell {
     pub position: GridPosition,
     pub cost_feet: u32,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export_to = "MovementOptions.ts")]
 pub struct MovementOptions {
     pub revision: Revision,
     pub status: ActionAvailability,
@@ -133,8 +144,9 @@ pub struct MovementOptions {
     pub cells: Vec<ReachableCell>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export_to = "MovementPreviewQuery.ts")]
 pub struct MovementPreviewQuery {
     pub encounter_id: EncounterId,
     pub expected_revision: Revision,
@@ -143,8 +155,9 @@ pub struct MovementPreviewQuery {
     pub mode: MovementMode,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export_to = "MovementPreviewStep.ts")]
 pub struct MovementPreviewStep {
     pub from: GridPosition,
     pub to: GridPosition,
@@ -153,8 +166,9 @@ pub struct MovementPreviewStep {
 }
 
 /// Pure preview (UI-04): never mutates state and never rolls dice.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export_to = "MovementPreview.ts")]
 pub struct MovementPreview {
     pub revision: Revision,
     pub status: ActionAvailability,
@@ -164,8 +178,9 @@ pub struct MovementPreview {
     pub budget_feet: u32,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export_to = "CoverQuery.ts")]
 pub struct CoverQuery {
     pub encounter_id: EncounterId,
     pub expected_revision: Revision,
@@ -173,8 +188,9 @@ pub struct CoverQuery {
     pub target: ParticipantId,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export_to = "CoverStatus.ts")]
 pub enum CoverStatus {
     /// The geometric helper found no wall or blocking cell on the ray. This is
     /// not a guarantee of visibility or absence of cover (spec §4.5).
@@ -183,16 +199,18 @@ pub enum CoverStatus {
     Unknown,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+#[ts(export_to = "CoverReason.ts")]
 pub enum CoverReason {
     RayCrossesObstruction,
     NoMapData,
     MissingPosition,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export_to = "CoverEstimate.ts")]
 pub struct CoverEstimate {
     pub revision: Revision,
     pub status: CoverStatus,
@@ -201,8 +219,9 @@ pub struct CoverEstimate {
     pub reason_codes: Vec<CoverReason>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export_to = "TargetQuery.ts")]
 pub struct TargetQuery {
     pub encounter_id: EncounterId,
     pub expected_revision: Revision,
@@ -210,8 +229,9 @@ pub struct TargetQuery {
     pub action: ActionId,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export_to = "TargetOptions.ts")]
 pub struct TargetOptions {
     pub revision: Revision,
     pub status: ActionAvailability,

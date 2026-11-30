@@ -19,12 +19,12 @@ struct S0StateInner {
 }
 
 #[derive(Clone)]
-pub(crate) struct S0State {
+pub struct S0State {
     inner: Arc<S0StateInner>,
 }
 
 impl S0State {
-    pub(crate) fn new(app_data_dir: PathBuf) -> Self {
+    pub fn new(app_data_dir: PathBuf) -> Self {
         Self {
             inner: Arc::new(S0StateInner {
                 database_path: app_data_dir.join(S0_DATABASE_FILE_NAME),
@@ -64,7 +64,7 @@ impl S0State {
 }
 
 #[tauri::command]
-pub(crate) async fn s0_commit(
+pub async fn s0_commit(
     state: State<'_, S0State>,
     request_json: String,
 ) -> Result<S0Response, S0Error> {
@@ -79,10 +79,7 @@ pub(crate) async fn s0_commit(
 }
 
 #[tauri::command]
-pub(crate) async fn s0_load(
-    state: State<'_, S0State>,
-    request_id: String,
-) -> Result<S0Request, S0Error> {
+pub async fn s0_load(state: State<'_, S0State>, request_id: String) -> Result<S0Request, S0Error> {
     let state = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         state.with_service(S0ErrorCode::ReadFailed, |service| service.load(&request_id))

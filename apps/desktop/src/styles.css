@@ -198,14 +198,14 @@ textarea {
   border-radius: 0.4rem;
 }
 
-.spike-map-canvas {
+.combat-map-canvas {
   display: block;
   max-width: 100%;
   touch-action: none;
   cursor: grab;
 }
 
-.spike-map-canvas:active {
+.combat-map-canvas:active {
   cursor: grabbing;
 }
 
@@ -235,6 +235,105 @@ pre {
 
   .form-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+.encounter-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.side-column {
+  min-width: 0;
+}
+
+.roster,
+.encounter-list {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.roster-entry {
+  margin-bottom: 0.5rem;
+  padding: 0.35rem 0.5rem;
+  border-radius: 0.35rem;
+}
+
+.roster-active {
+  background: #1c3247;
+  outline: 2px solid #ffc857;
+}
+
+.encounter-list li {
+  margin-bottom: 0.5rem;
+}
+
+.persistence-note {
+  color: #9db4c8;
+  font-size: 0.9rem;
+}
+
+.combat-log {
+  max-height: 18rem;
+  margin: 0;
+  padding-left: 1.5rem;
+  overflow-y: auto;
+}
+
+.combat-log li {
+  margin-bottom: 0.3rem;
+}
+
+.log-sequence {
+  color: #9db4c8;
+  font-variant-numeric: tabular-nums;
+}
+
+.log-panel {
+  margin-top: 1rem;
+}
+
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(4 8 12 / 70%);
+}
+
+.dialog {
+  width: min(100% - 2rem, 30rem);
+  padding: 1.25rem;
+  background: #101a26;
+  border: 1px solid #58728b;
+  border-radius: 0.65rem;
+}
+
+.face-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-bottom: 0.75rem;
+}
+
+.face-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-weight: 600;
+}
+
+.face-row input {
+  width: 4.5rem;
+}
+
+@media (max-width: 1000px) {
+  .encounter-layout {
+    display: block;
   }
 }
 

@@ -1,7 +1,7 @@
 use encounter_forge_combat_engine::{
-    CombatCommand, CombatSnapshot, CommandEnvelope, CommandOutcome, DecisionContext, DiceProvider,
-    EncounterState, EventIdFactory, ExecuteError, NoAutoDice, RejectionCode, ResolutionState,
-    ScenePhase, execute_with_dice, movement,
+    CombatCommand, CombatEvent, CombatSnapshot, CommandEnvelope, CommandOutcome, DecisionContext,
+    DiceProvider, EncounterState, EventIdFactory, ExecuteError, NoAutoDice, RejectionCode,
+    ResolutionState, ScenePhase, execute_with_dice, movement,
 };
 use encounter_forge_domain::{DecisionId, EncounterId};
 use encounter_forge_spatial as spatial;
@@ -24,7 +24,7 @@ pub struct CombatGateway<R, P, I> {
     repository: R,
     policy: P,
     event_ids: I,
-    dice: Box<dyn DiceProvider>,
+    dice: Box<dyn DiceProvider + Send>,
     roll_policy: RollPolicy,
 }
 
@@ -41,7 +41,7 @@ impl<R, P, I> CombatGateway<R, P, I> {
 
     pub fn with_dice_provider<D>(mut self, dice: D) -> Self
     where
-        D: DiceProvider + 'static,
+        D: DiceProvider + Send + 'static,
     {
         self.dice = Box::new(dice);
         self
@@ -54,6 +54,10 @@ impl<R, P, I> CombatGateway<R, P, I> {
 
     pub fn repository(&self) -> &R {
         &self.repository
+    }
+
+    pub fn repository_mut(&mut self) -> &mut R {
+        &mut self.repository
     }
 
     pub fn into_repository(self) -> R {
@@ -295,6 +299,10 @@ where
             .state
             .read_model()
             .map_err(|_| QueryError::InvalidState)
+    }
+
+    fn events(&self, encounter: &EncounterId) -> Result<Vec<CombatEvent>, QueryError> {
+        Ok(self.query_record(encounter)?.events.clone())
     }
 
     fn decision_context(

@@ -8,6 +8,7 @@ use encounter_forge_domain::{
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use crate::dice::{RecordedRoll, RollRequestInput, RollSubmission};
 
@@ -16,8 +17,9 @@ pub const ENCOUNTER_SCHEMA_VERSION: u16 = 1;
 pub const EVENT_SCHEMA_VERSION: u16 = 1;
 pub const MAX_CONTINUATION_DEPTH: usize = 32;
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export_to = "CommandEnvelope.ts")]
 pub struct CommandEnvelope {
     pub contract_version: u16,
     pub command_id: CommandId,
@@ -30,7 +32,7 @@ pub struct CommandEnvelope {
 }
 
 #[derive(
-    Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
+    Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema, TS,
 )]
 #[serde(
     tag = "kind",
@@ -38,6 +40,7 @@ pub struct CommandEnvelope {
     rename_all_fields = "camelCase",
     deny_unknown_fields
 )]
+#[ts(export_to = "CommandSource.ts")]
 pub enum CommandSource {
     Human { controller_id: ControllerId },
     Test { controller_id: ControllerId },
@@ -51,13 +54,14 @@ impl CommandSource {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(
     tag = "kind",
     rename_all = "camelCase",
     rename_all_fields = "camelCase",
     deny_unknown_fields
 )]
+#[ts(export_to = "CombatCommand.ts")]
 pub enum CombatCommand {
     /// Setup command; definitions are pinned in the initial scene, not imported by this command.
     AddParticipant {
@@ -123,34 +127,37 @@ pub enum CombatCommand {
     },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(
     tag = "kind",
     rename_all = "camelCase",
     rename_all_fields = "camelCase",
     deny_unknown_fields
 )]
+#[ts(export_to = "DecisionChoice.ts")]
 pub enum DecisionChoice {
     Selected { choice: ChoiceId },
     Decline {},
     InitiativeOrder { order: Vec<ParticipantId> },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export_to = "Ruling.ts")]
 pub struct Ruling {
     pub reason: String,
     pub source: Option<RuleSourceRef>,
     pub operation: RulingOperation,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(
     tag = "kind",
     rename_all = "camelCase",
     rename_all_fields = "camelCase",
     deny_unknown_fields
 )]
+#[ts(export_to = "RulingOperation.ts")]
 pub enum RulingOperation {
     SetCurrentHitPoints {
         participant: ParticipantId,
@@ -172,8 +179,9 @@ impl RulingOperation {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export_to = "MovementMode.ts")]
 pub enum MovementMode {
     Walk,
     Fly,
@@ -182,15 +190,17 @@ pub enum MovementMode {
     Burrow,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export_to = "GameTime.ts")]
 pub struct GameTime {
     pub round: u32,
     pub turn: Option<TurnId>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export_to = "InitiativeEntry.ts")]
 pub struct InitiativeEntry {
     pub id: encounter_forge_domain::InitiativeEntryId,
     pub participant: ParticipantId,
@@ -200,8 +210,9 @@ pub struct InitiativeEntry {
     pub grouped: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export_to = "ActiveTurn.ts")]
 pub struct ActiveTurn {
     pub id: TurnId,
     pub participant: ParticipantId,
@@ -209,8 +220,9 @@ pub struct ActiveTurn {
     pub round: u32,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export_to = "EventMetadata.ts")]
 pub struct EventMetadata {
     pub schema_version: u16,
     pub event_id: EventId,
@@ -226,20 +238,22 @@ pub struct EventMetadata {
     pub rule: Option<RuleSourceRef>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export_to = "CombatEvent.ts")]
 pub struct CombatEvent {
     pub metadata: EventMetadata,
     pub payload: EventPayload,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(
     tag = "kind",
     rename_all = "camelCase",
     rename_all_fields = "camelCase",
     deny_unknown_fields
 )]
+#[ts(export_to = "EventPayload.ts")]
 pub enum EventPayload {
     ParticipantAdded {
         participant: Box<EncounterParticipant>,
@@ -350,13 +364,14 @@ pub enum EventPayload {
     },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(
     tag = "state",
     rename_all = "camelCase",
     rename_all_fields = "camelCase",
     deny_unknown_fields
 )]
+#[ts(export_to = "ResolutionState.ts")]
 pub enum ResolutionState {
     AwaitCommand,
     Resolving {
@@ -374,13 +389,14 @@ pub enum ResolutionState {
     },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(
     tag = "kind",
     rename_all = "camelCase",
     rename_all_fields = "camelCase",
     deny_unknown_fields
 )]
+#[ts(export_to = "ScenePhase.ts")]
 pub enum ScenePhase {
     Setup,
     InitiativeSetup { resolution: ResolutionState },
@@ -389,8 +405,9 @@ pub enum ScenePhase {
     Finished,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export_to = "AppliedDefense.ts")]
 pub enum AppliedDefense {
     None,
     Resistance,
@@ -398,8 +415,9 @@ pub enum AppliedDefense {
     Immunity,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export_to = "AppliedDamage.ts")]
 pub struct AppliedDamage {
     pub damage_type: encounter_forge_domain::DamageType,
     pub raw_amount: i32,
@@ -407,23 +425,26 @@ pub struct AppliedDamage {
     pub final_amount: u32,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export_to = "AttackOutcome.ts")]
 pub enum AttackOutcome {
     Hit,
     CriticalHit,
     Miss,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export_to = "ResourceCost.ts")]
 pub struct ResourceCost {
     pub resource: ResourceId,
     pub amount: u32,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export_to = "ChoiceDescriptor.ts")]
 pub struct ChoiceDescriptor {
     pub id: ChoiceId,
     pub label: LocalizedText,
@@ -433,8 +454,9 @@ pub struct ChoiceDescriptor {
     pub restrictions: Vec<String>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export_to = "DecisionKind.ts")]
 pub enum DecisionKind {
     Target,
     Reaction,
@@ -442,26 +464,28 @@ pub enum DecisionKind {
     Custom,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(
     tag = "kind",
     rename_all = "camelCase",
     rename_all_fields = "camelCase",
     deny_unknown_fields
 )]
+#[ts(export_to = "PendingResolutionId.ts")]
 pub enum PendingResolutionId {
     Roll { request: RollRequestId },
     Decision { decision: DecisionId },
     Reaction { decision: DecisionId },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(
     tag = "kind",
     rename_all = "camelCase",
     rename_all_fields = "camelCase",
     deny_unknown_fields
 )]
+#[ts(export_to = "ContinuationOperand.ts")]
 pub enum ContinuationOperand {
     Participant { participant: ParticipantId },
     Action { action: ActionId },
@@ -471,8 +495,9 @@ pub enum ContinuationOperand {
     Integer { value: i32 },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export_to = "ContinuationFrame.ts")]
 pub struct ContinuationFrame {
     pub handler: RuleHandlerRef,
     pub phase: HandlerPhaseId,
@@ -480,8 +505,9 @@ pub struct ContinuationFrame {
 }
 
 /// Serializable continuation; no closure, future, UI reference, or hidden RNG.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export_to = "PendingResolution.ts")]
 pub struct PendingResolution {
     pub id: PendingResolutionId,
     pub actor: ParticipantId,
@@ -560,8 +586,9 @@ impl PendingResolution {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export_to = "DecisionContext.ts")]
 pub struct DecisionContext {
     pub id: DecisionId,
     pub revision: Revision,
@@ -571,13 +598,14 @@ pub struct DecisionContext {
     pub choices: Vec<ChoiceDescriptor>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(
     tag = "outcome",
     rename_all = "camelCase",
     rename_all_fields = "camelCase",
     deny_unknown_fields
 )]
+#[ts(export_to = "CommandOutcome.ts")]
 pub enum CommandOutcome {
     Accepted {
         revision: Revision,
@@ -591,8 +619,9 @@ pub enum CommandOutcome {
     },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+#[ts(export_to = "RejectionCode.ts")]
 pub enum RejectionCode {
     UnsupportedContractVersion,
     EncounterMismatch,
@@ -643,8 +672,9 @@ impl CommandRejection {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export_to = "CombatSnapshot.ts")]
 pub struct CombatSnapshot {
     pub encounter_id: EncounterId,
     pub ruleset: RulesetRef,

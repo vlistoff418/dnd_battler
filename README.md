@@ -2,7 +2,7 @@
 
 Локальный desktop-симулятор боя D&D 5e (2014). Авторитетное ядро Rust, интерфейс React/TypeScript, карта PixiJS/WebGL, Tauri 2 и SQLite. Не требует облака или LLM во время игры.
 
-**Состояние:** S2-001 (карта, footprint и перемещение) завершён 30.11.2026. S0-001 принят с ограничениями; ADR-001 принят. Реализованы headless domain, события/replay, revision/idempotency, command gateway, scripted/auto/manual кубы, инициатива, машина ходов, spatial-геометрия (A*/Dijkstra, местность, стены, области, консервативное укрытие) и команды Move/Dash с in-memory портом. Обычные боевые действия, атаки, production event store и UI ещё не реализованы. Следующая задача: S2-002. Полный статус и критерии приёмки: [дорожная карта](docs/roadmap.md).
+**Состояние:** S2-003 (вертикальный UI-срез и базовое сохранение) завершён 30.11.2026. S0-001 принят с ограничениями; ADR-001 принят. Реализованы headless domain, события/replay, revision/idempotency, command gateway, scripted/auto/manual кубы, инициатива, машина ходов, spatial-геометрия, перемещение/Dash, оружейные атаки и типизированный урон, production SQLite-стор боя (события + квитанции + снимок, COMMIT до ACK) и desktop-UI: список боёв с созданием/переоткрытием, setup/combat-экраны, токены с ПЗ, инициатива, действия (Move/Dash/Attack/EndTurn), drag/клавиатурный предпросмотр пути, диалоги бросков, журнал, RU/EN. UI не содержит игровых правил: все решения и броски идут через gateway. Следующая задача: S3-001. Полный статус и критерии приёмки: [дорожная карта](docs/roadmap.md).
 
 ## Разработка на Windows
 
@@ -22,7 +22,7 @@ pnpm.cmd --filter @encounter-forge/desktop exec tauri build --no-bundle
 .\target\release\encounter-forge-desktop.exe
 ```
 
-`--no-bundle` создаёт исполняемый файл, не установщик. S0 использует одноразовую БД `s0-spike.sqlite` в app-data Tauri (`com.encounterforge.s0`); не храните в ней ценные данные. Не меняйте ExecutionPolicy ради запуска pnpm.
+`--no-bundle` создаёт исполняемый файл, не установщик. Бой хранится в `combat.sqlite` в app-data Tauri; S0-спайк использует одноразовую `s0-spike.sqlite`. Не меняйте ExecutionPolicy ради запуска pnpm.
 
 ## Проверки
 
@@ -48,7 +48,7 @@ pnpm.cmd --filter @encounter-forge/desktop test
 pnpm.cmd --filter @encounter-forge/desktop build
 ```
 
-Для намеренного изменения Rust DTO используйте соответствующий exporter без `--check`, затем проверьте diff сгенерированных файлов. Combat v1 пока публикует JSON Schema и fixtures; TypeScript DTO будут генерироваться при подключении UI, руками их не копировать. Для изменения IPC, SQLite, GPU или UI проверяйте соответствующие нативные сценарии: IPC success/error, сохранение → закрытие → повторный запуск → загрузка того же ID, WebGL/pan/zoom/resize/remount, RU/EN keyboard/focus, ограничения CSP/навигации. Сохраните краткие результаты; если нативный запуск невозможен, отметьте NOT_VERIFIED. Браузер не заменяет WebView.
+Для намеренного изменения Rust DTO используйте соответствующий exporter без `--check`, затем проверьте diff сгенерированных файлов. Combat v1 публикует JSON Schema, fixtures и TypeScript DTO (ts-rs) в `apps/desktop/src/generated/combat/`; руками их не копировать. Для изменения IPC, SQLite, GPU или UI проверяйте соответствующие нативные сценарии: IPC success/error, сохранение → закрытие → повторный запуск → загрузка того же ID, WebGL/pan/zoom/resize/remount, RU/EN keyboard/focus, ограничения CSP/навигации. Сохраните краткие результаты; если нативный запуск невозможен, отметьте NOT_VERIFIED. Браузер не заменяет WebView.
 
 ## Работа с ИИ
 

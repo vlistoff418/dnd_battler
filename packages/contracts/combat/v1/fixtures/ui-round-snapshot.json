@@ -1,0 +1,807 @@
+{
+  "encounterId": "ui-round-encounter",
+  "ruleset": {
+    "id": "dnd-5e-2014",
+    "version": 1
+  },
+  "schemaVersion": 1,
+  "revision": 19,
+  "lastSequence": 31,
+  "phase": {
+    "kind": "active",
+    "resolution": {
+      "state": "awaitCommand"
+    }
+  },
+  "map": {
+    "id": "demo-map",
+    "revision": 1,
+    "name": {
+      "values": {
+        "en": "Demo field",
+        "ru": "Демо-поле"
+      }
+    },
+    "grid": {
+      "cellSizeFt": 5,
+      "widthCells": 12,
+      "heightCells": 12
+    },
+    "asset": null,
+    "calibration": null,
+    "difficultCells": [
+      {
+        "x": 6,
+        "y": 6
+      },
+      {
+        "x": 7,
+        "y": 6
+      }
+    ],
+    "blockedCells": [
+      {
+        "x": 5,
+        "y": 4
+      }
+    ],
+    "blockedEdges": [
+      {
+        "a": {
+          "x": 5,
+          "y": 3
+        },
+        "b": {
+          "x": 5,
+          "y": 4
+        }
+      },
+      {
+        "a": {
+          "x": 5,
+          "y": 4
+        },
+        "b": {
+          "x": 5,
+          "y": 5
+        }
+      },
+      {
+        "a": {
+          "x": 5,
+          "y": 5
+        },
+        "b": {
+          "x": 6,
+          "y": 5
+        }
+      }
+    ]
+  },
+  "participants": [
+    {
+      "id": "goblin-1",
+      "definition": {
+        "id": "srd-goblin",
+        "revision": 1,
+        "ruleset": "dnd-5e-2014"
+      },
+      "faction": "monsters",
+      "position": {
+        "x": 6,
+        "y": 2
+      },
+      "footprint": {
+        "widthCells": 1,
+        "heightCells": 1
+      },
+      "hp": {
+        "baseMaximum": 7,
+        "maximumModifier": 0,
+        "current": 1,
+        "temporary": 0,
+        "hitDice": [
+          {
+            "die": 6,
+            "count": 2
+          }
+        ],
+        "deathSaves": {
+          "successes": 0,
+          "failures": 0
+        }
+      },
+      "resources": {
+        "arrows": {
+          "current": 20,
+          "maximum": 20
+        }
+      },
+      "economy": {
+        "actionsRemaining": 0,
+        "actionGrants": [],
+        "bonusActionAvailable": true,
+        "reactionAvailable": true,
+        "objectInteractionAvailable": true,
+        "movementFeetRemaining": 30
+      },
+      "lifeState": "alive",
+      "surprised": false,
+      "initiative": "initiative-416e77f2a9f0dd061827c7db7bf2e335",
+      "concentration": null,
+      "token": {
+        "label": "goblin-1",
+        "color": "#888888",
+        "image": null,
+        "displayScale": 1
+      }
+    },
+    {
+      "id": "hero-1",
+      "definition": {
+        "id": "demo-hero",
+        "revision": 1,
+        "ruleset": "dnd-5e-2014"
+      },
+      "faction": "party",
+      "position": {
+        "x": 5,
+        "y": 2
+      },
+      "footprint": {
+        "widthCells": 1,
+        "heightCells": 1
+      },
+      "hp": {
+        "baseMaximum": 12,
+        "maximumModifier": 0,
+        "current": 12,
+        "temporary": 0,
+        "hitDice": [
+          {
+            "die": 10,
+            "count": 1
+          }
+        ],
+        "deathSaves": {
+          "successes": 0,
+          "failures": 0
+        }
+      },
+      "resources": {},
+      "economy": {
+        "actionsRemaining": 1,
+        "actionGrants": [],
+        "bonusActionAvailable": true,
+        "reactionAvailable": true,
+        "objectInteractionAvailable": true,
+        "movementFeetRemaining": 30
+      },
+      "lifeState": "alive",
+      "surprised": false,
+      "initiative": "initiative-80ac8d08f32ebeb276d56ba53555d476",
+      "concentration": null,
+      "token": {
+        "label": "hero-1",
+        "color": "#888888",
+        "image": null,
+        "displayScale": 1
+      }
+    }
+  ],
+  "definitions": [
+    {
+      "id": "demo-hero",
+      "revision": 1,
+      "ruleset": {
+        "id": "dnd-5e-2014",
+        "version": 1
+      },
+      "name": {
+        "values": {
+          "en": "Demo hero",
+          "ru": "Герой-демо"
+        }
+      },
+      "kind": "character",
+      "size": "medium",
+      "creatureType": "humanoid",
+      "abilities": {
+        "strength": 14,
+        "dexterity": 12,
+        "constitution": 14,
+        "intelligence": 10,
+        "wisdom": 12,
+        "charisma": 10
+      },
+      "combatStats": {
+        "armorClass": {
+          "base": {
+            "kind": "fixed",
+            "value": 16
+          },
+          "modifiers": []
+        },
+        "hitPoints": {
+          "baseMaximum": 12,
+          "formula": "1d10+2",
+          "hitDice": [
+            {
+              "die": 10,
+              "count": 1
+            }
+          ]
+        },
+        "initiative": {
+          "kind": "derived",
+          "ability": "DEXTERITY",
+          "proficiency": "none",
+          "additionalBonus": 0
+        },
+        "proficiencyBonus": {
+          "kind": "characterLevel"
+        }
+      },
+      "proficiencies": {
+        "savingThrows": {
+          "STRENGTH": "proficient",
+          "CONSTITUTION": "proficient"
+        },
+        "skills": {},
+        "weapons": [],
+        "armor": [],
+        "tools": [],
+        "additionalCheckBonus": 0
+      },
+      "speeds": {
+        "walk": 30,
+        "fly": null,
+        "swim": null,
+        "climb": null,
+        "burrow": null,
+        "hover": false
+      },
+      "senses": [],
+      "languages": [
+        "common"
+      ],
+      "defenses": {
+        "resistances": [],
+        "immunities": [],
+        "vulnerabilities": [],
+        "conditionImmunities": []
+      },
+      "features": [],
+      "actions": [],
+      "attacks": [
+        {
+          "id": "longsword",
+          "name": {
+            "values": {
+              "en": "Longsword",
+              "ru": "Длинный меч"
+            }
+          },
+          "kind": "meleeWeapon",
+          "reachFeet": 5,
+          "normalRangeFeet": null,
+          "longRangeFeet": null,
+          "bonus": {
+            "kind": "derived",
+            "ability": null,
+            "proficient": true,
+            "additionalBonus": 0
+          },
+          "damage": [
+            {
+              "dice": [
+                {
+                  "sides": 8,
+                  "count": 1
+                }
+              ],
+              "flatBonus": 2,
+              "damageType": "slashing",
+              "magical": false
+            }
+          ],
+          "properties": [
+            "versatile"
+          ],
+          "versatileDamage": {
+            "sides": 10,
+            "count": 1
+          },
+          "ammunitionResource": null,
+          "support": "automated"
+        }
+      ],
+      "spellcasting": [],
+      "resources": [],
+      "origin": {
+        "packId": "ef-demo-pack",
+        "packVersion": "1.0.0",
+        "sourceId": "ef-demo-original",
+        "license": "CC0-1.0",
+        "sourceDescription": "Original Encounter Forge demo content; no published stat block",
+        "modified": false,
+        "support": "automated"
+      },
+      "details": {
+        "kind": "character",
+        "profile": {
+          "ancestry": null,
+          "background": null,
+          "classes": [
+            {
+              "classId": "fighter",
+              "subclassId": null,
+              "level": 1,
+              "choices": {}
+            }
+          ],
+          "equippedItems": [],
+          "knownSpells": [],
+          "preparedSpells": [],
+          "feats": [],
+          "activeFeatures": [],
+          "customModifiers": []
+        }
+      }
+    },
+    {
+      "id": "srd-goblin",
+      "revision": 1,
+      "ruleset": {
+        "id": "dnd-5e-2014",
+        "version": 1
+      },
+      "name": {
+        "values": {
+          "en": "Goblin",
+          "ru": "Гоблин"
+        }
+      },
+      "kind": "monster",
+      "size": "small",
+      "creatureType": "humanoid",
+      "abilities": {
+        "strength": 8,
+        "dexterity": 14,
+        "constitution": 10,
+        "intelligence": 10,
+        "wisdom": 8,
+        "charisma": 8
+      },
+      "combatStats": {
+        "armorClass": {
+          "base": {
+            "kind": "fixed",
+            "value": 15
+          },
+          "modifiers": []
+        },
+        "hitPoints": {
+          "baseMaximum": 7,
+          "formula": "2d6",
+          "hitDice": [
+            {
+              "die": 6,
+              "count": 2
+            }
+          ]
+        },
+        "initiative": {
+          "kind": "derived",
+          "ability": "DEXTERITY",
+          "proficiency": "none",
+          "additionalBonus": 0
+        },
+        "proficiencyBonus": {
+          "kind": "fixed",
+          "value": 2
+        }
+      },
+      "proficiencies": {
+        "savingThrows": {},
+        "skills": {},
+        "weapons": [],
+        "armor": [],
+        "tools": [],
+        "additionalCheckBonus": 0
+      },
+      "speeds": {
+        "walk": 30,
+        "fly": null,
+        "swim": null,
+        "climb": null,
+        "burrow": null,
+        "hover": false
+      },
+      "senses": [
+        {
+          "name": "darkvision",
+          "rangeFeet": 60,
+          "description": null
+        }
+      ],
+      "languages": [
+        "common",
+        "goblin"
+      ],
+      "defenses": {
+        "resistances": [],
+        "immunities": [],
+        "vulnerabilities": [],
+        "conditionImmunities": []
+      },
+      "features": [],
+      "actions": [],
+      "attacks": [
+        {
+          "id": "scimitar",
+          "name": {
+            "values": {
+              "en": "Scimitar",
+              "ru": "Сабля"
+            }
+          },
+          "kind": "meleeWeapon",
+          "reachFeet": 5,
+          "normalRangeFeet": null,
+          "longRangeFeet": null,
+          "bonus": {
+            "kind": "fixed",
+            "value": 4
+          },
+          "damage": [
+            {
+              "dice": [
+                {
+                  "sides": 6,
+                  "count": 1
+                }
+              ],
+              "flatBonus": 2,
+              "damageType": "slashing",
+              "magical": false
+            }
+          ],
+          "properties": [
+            "finesse",
+            "light"
+          ],
+          "versatileDamage": null,
+          "ammunitionResource": null,
+          "support": "automated"
+        },
+        {
+          "id": "shortbow",
+          "name": {
+            "values": {
+              "en": "Shortbow",
+              "ru": "Короткий лук"
+            }
+          },
+          "kind": "rangedWeapon",
+          "reachFeet": 5,
+          "normalRangeFeet": 80,
+          "longRangeFeet": 320,
+          "bonus": {
+            "kind": "fixed",
+            "value": 4
+          },
+          "damage": [
+            {
+              "dice": [
+                {
+                  "sides": 6,
+                  "count": 1
+                }
+              ],
+              "flatBonus": 2,
+              "damageType": "piercing",
+              "magical": false
+            }
+          ],
+          "properties": [
+            "ammunition",
+            "twoHanded"
+          ],
+          "versatileDamage": null,
+          "ammunitionResource": "arrows",
+          "support": "automated"
+        }
+      ],
+      "spellcasting": [],
+      "resources": [
+        {
+          "id": "arrows",
+          "name": {
+            "values": {
+              "en": "Arrows",
+              "ru": "Стрелы"
+            }
+          },
+          "maximum": 20,
+          "initial": 20,
+          "reset": "never"
+        }
+      ],
+      "origin": {
+        "packId": "ef-demo-pack",
+        "packVersion": "1.0.0",
+        "sourceId": "srd-5.1",
+        "license": "CC-BY-4.0",
+        "sourceDescription": "SRD 5.1 goblin stat block; Nimble Escape is not automated in P0",
+        "modified": false,
+        "support": "automated"
+      },
+      "details": {
+        "kind": "monster",
+        "statBlock": {
+          "challengeRating": {
+            "numerator": 1,
+            "denominator": 4
+          },
+          "experiencePoints": 50,
+          "fixedSaves": {},
+          "fixedSkills": {
+            "stealth": {
+              "kind": "fixed",
+              "value": 6
+            }
+          },
+          "publishedNotes": null
+        }
+      }
+    }
+  ],
+  "effects": [],
+  "pending": [],
+  "rollResults": [
+    {
+      "request": {
+        "id": "roll-643814ad3fdbd5a614d9a3027be72536",
+        "contextId": "context-643814ad3fdbd5a614d9a3027be72536",
+        "participantId": "goblin-1",
+        "subjects": [
+          "goblin-1"
+        ],
+        "kind": "attack",
+        "groups": [
+          {
+            "sides": 20,
+            "count": 1,
+            "label": "attack"
+          }
+        ],
+        "modifiers": [
+          {
+            "value": 4,
+            "source": "atk-01-weapon-attacks",
+            "label": "Attack bonus"
+          }
+        ],
+        "advantage": "normal",
+        "requiresNaturalFace": true,
+        "targetNumber": 16
+      },
+      "faces": [
+        [
+          10
+        ]
+      ],
+      "selectedD20": 10,
+      "total": 14,
+      "naturalFace": 10,
+      "method": "manualFaces",
+      "outcome": {
+        "success": false,
+        "critical": false
+      },
+      "policyOverride": false
+    },
+    {
+      "request": {
+        "id": "roll-647b4ef11e52faa4f6701b69b4acac33",
+        "contextId": "context-647b4ef11e52faa4f6701b69b4acac33",
+        "participantId": "hero-1",
+        "subjects": [
+          "hero-1"
+        ],
+        "kind": "damage",
+        "groups": [
+          {
+            "sides": 8,
+            "count": 1,
+            "label": "Slashing"
+          }
+        ],
+        "modifiers": [
+          {
+            "value": 2,
+            "source": null,
+            "label": "Slashing flat"
+          }
+        ],
+        "advantage": "normal",
+        "requiresNaturalFace": false,
+        "targetNumber": null
+      },
+      "faces": [
+        [
+          4
+        ]
+      ],
+      "selectedD20": null,
+      "total": 6,
+      "naturalFace": null,
+      "method": "manualFaces",
+      "outcome": {
+        "success": null,
+        "critical": false
+      },
+      "policyOverride": false
+    },
+    {
+      "request": {
+        "id": "roll-74ac1bf3cc1b224c2fc56792d042a7f2",
+        "contextId": "context-74ac1bf3cc1b224c2fc56792d042a7f2",
+        "participantId": "hero-1",
+        "subjects": [
+          "hero-1"
+        ],
+        "kind": "initiative",
+        "groups": [
+          {
+            "sides": 20,
+            "count": 1,
+            "label": "initiative"
+          }
+        ],
+        "modifiers": [
+          {
+            "value": 1,
+            "source": "com-02-initiative",
+            "label": "Initiative (DEX)"
+          }
+        ],
+        "advantage": "normal",
+        "requiresNaturalFace": false,
+        "targetNumber": null
+      },
+      "faces": [
+        [
+          15
+        ]
+      ],
+      "selectedD20": 15,
+      "total": 16,
+      "naturalFace": 15,
+      "method": "manualFaces",
+      "outcome": {
+        "success": null,
+        "critical": false
+      },
+      "policyOverride": false
+    },
+    {
+      "request": {
+        "id": "roll-c449ba712a28d5326b0f6f3a6a3045a9",
+        "contextId": "context-c449ba712a28d5326b0f6f3a6a3045a9",
+        "participantId": "goblin-1",
+        "subjects": [
+          "goblin-1"
+        ],
+        "kind": "initiative",
+        "groups": [
+          {
+            "sides": 20,
+            "count": 1,
+            "label": "initiative"
+          }
+        ],
+        "modifiers": [
+          {
+            "value": 2,
+            "source": "com-02-initiative",
+            "label": "Initiative (DEX)"
+          }
+        ],
+        "advantage": "normal",
+        "requiresNaturalFace": false,
+        "targetNumber": null
+      },
+      "faces": [
+        [
+          10
+        ]
+      ],
+      "selectedD20": 10,
+      "total": 12,
+      "naturalFace": 10,
+      "method": "manualFaces",
+      "outcome": {
+        "success": null,
+        "critical": false
+      },
+      "policyOverride": false
+    },
+    {
+      "request": {
+        "id": "roll-fe803e9b1d8dc133a8fb73cc9637f113",
+        "contextId": "context-fe803e9b1d8dc133a8fb73cc9637f113",
+        "participantId": "hero-1",
+        "subjects": [
+          "hero-1"
+        ],
+        "kind": "attack",
+        "groups": [
+          {
+            "sides": 20,
+            "count": 1,
+            "label": "attack"
+          }
+        ],
+        "modifiers": [
+          {
+            "value": 4,
+            "source": "atk-01-weapon-attacks",
+            "label": "Attack bonus"
+          }
+        ],
+        "advantage": "normal",
+        "requiresNaturalFace": true,
+        "targetNumber": 15
+      },
+      "faces": [
+        [
+          18
+        ]
+      ],
+      "selectedD20": 18,
+      "total": 22,
+      "naturalFace": 18,
+      "method": "manualFaces",
+      "outcome": {
+        "success": true,
+        "critical": false
+      },
+      "policyOverride": false
+    }
+  ],
+  "initiative": [
+    {
+      "id": "initiative-416e77f2a9f0dd061827c7db7bf2e335",
+      "participant": "goblin-1",
+      "total": 12,
+      "naturalFace": 10,
+      "rollRequest": "roll-c449ba712a28d5326b0f6f3a6a3045a9",
+      "grouped": false
+    },
+    {
+      "id": "initiative-80ac8d08f32ebeb276d56ba53555d476",
+      "participant": "hero-1",
+      "total": 16,
+      "naturalFace": 15,
+      "rollRequest": "roll-74ac1bf3cc1b224c2fc56792d042a7f2",
+      "grouped": false
+    }
+  ],
+  "turnOrder": [
+    "initiative-80ac8d08f32ebeb276d56ba53555d476",
+    "initiative-416e77f2a9f0dd061827c7db7bf2e335"
+  ],
+  "activeTurn": {
+    "id": "turn-8e39020d119bed37d48458497a0e804a",
+    "participant": "hero-1",
+    "initiativeEntry": "initiative-80ac8d08f32ebeb276d56ba53555d476",
+    "round": 2
+  },
+  "gameTime": {
+    "round": 2,
+    "turn": "turn-8e39020d119bed37d48458497a0e804a"
+  },
+  "canonicalHash": "4be3bdcf352a357c52c471c54f370b82d1b1f708133c5a43cc458d4115174e34"
+}
