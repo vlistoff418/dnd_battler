@@ -136,6 +136,14 @@ impl EncounterState {
         self.last_sequence
     }
 
+    pub fn schema_version(&self) -> u16 {
+        self.schema_version
+    }
+
+    pub fn last_command_id(&self) -> Option<&CommandId> {
+        self.last_command_id.as_ref()
+    }
+
     pub fn phase(&self) -> &ScenePhase {
         &self.phase
     }
@@ -385,26 +393,7 @@ pub fn execute_with_dice<F>(
 where
     F: EventIdFactory,
 {
-    if command.contract_version != COMBAT_CONTRACT_VERSION {
-        return Err(rejection(
-            RejectionCode::UnsupportedContractVersion,
-            "unsupported combat contract version",
-        ));
-    }
-    if &command.encounter_id != current.id() {
-        return Err(rejection(
-            RejectionCode::EncounterMismatch,
-            "command encounter does not match the scene",
-        ));
-    }
-    if let Some(actor) = &command.actor
-        && !current.participants.contains_key(actor)
-    {
-        return Err(rejection(
-            RejectionCode::UnknownActor,
-            "command actor is not a participant",
-        ));
-    }
+    validate_command_header(current, command).map_err(ExecuteError::Rejected)?;
 
     let planned = plan(current, command, dice).map_err(ExecuteError::Rejected)?;
     let mut state = current.clone();
@@ -448,8 +437,64 @@ where
     Ok(Execution { state, events })
 }
 
-fn rejection<E>(code: RejectionCode, details: &'static str) -> ExecuteError<E> {
-    ExecuteError::Rejected(CommandRejection::new(code, details))
+fn validate_command_header(
+    current: &EncounterState,
+    command: &CommandEnvelope,
+) -> Result<(), CommandRejection> {
+    if command.contract_version != COMBAT_CONTRACT_VERSION {
+        return Err(CommandRejection::new(
+            RejectionCode::UnsupportedContractVersion,
+            "unsupported combat contract version",
+        ));
+    }
+    if &command.encounter_id != current.id() {
+        return Err(CommandRejection::new(
+            RejectionCode::EncounterMismatch,
+            "command encounter does not match the scene",
+        ));
+    }
+    if let Some(actor) = &command.actor
+        && !current.participants.contains_key(actor)
+    {
+        return Err(CommandRejection::new(
+            RejectionCode::UnknownActor,
+            "command actor is not a participant",
+        ));
+    }
+
+    Ok(())
+}
+
+/// Plan an ordinary weapon attack without allocating event IDs, consuming
+/// resources, rolling dice, or changing the encounter. The same envelope is
+/// revalidated by normal command submission after the operator confirms.
+pub fn preview_attack(
+    current: &EncounterState,
+    command: &CommandEnvelope,
+) -> Result<PendingResolution, CommandRejection> {
+    validate_command_header(current, command)?;
+    if command.expected_revision != current.revision() {
+        return Err(CommandRejection::new(
+            RejectionCode::RevisionConflict,
+            "expected revision is stale; refresh before previewing an attack",
+        ));
+    }
+    if !matches!(&command.payload, CombatCommand::Attack { .. }) {
+        return Err(CommandRejection::new(
+            RejectionCode::InvalidAttack,
+            "attack preview requires an attack command",
+        ));
+    }
+    let mut dice = NoAutoDice;
+    plan(current, command, &mut dice)?
+        .into_iter()
+        .find_map(|payload| match payload {
+            EventPayload::RollRequested { pending } => Some(pending),
+            _ => None,
+        })
+        .ok_or_else(|| {
+            CommandRejection::new(RejectionCode::InvalidAttack, "attack has no roll preview")
+        })
 }
 
 fn event_target(event: &EventPayload) -> Option<ParticipantId> {

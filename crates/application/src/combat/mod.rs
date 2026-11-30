@@ -11,9 +11,9 @@ pub use policy::{
     StaticControllerPolicy,
 };
 pub use ports::{
-    CombatCommandPort, CombatReadPort, CombatRepository, CommandReceipt, CommitBatch,
-    EncounterRecord, EncounterSummary, InMemoryCombatRepository, QueryError, TransportError,
-    TransportErrorCode, validate_commit,
+    CombatCommandPort, CombatReadPort, CombatRepository, CommandContext, CommandReceipt,
+    CommitBatch, EncounterRecord, EncounterSummary, InMemoryCombatRepository, QueryError,
+    TransportError, TransportErrorCode, validate_commit, validate_commit_facts,
 };
 pub use query::{
     ActionAvailability, ActionCommandKind, ActionOption, ActionOptions, ActionQuery, CoverEstimate,

@@ -13,11 +13,10 @@ import type { MovementOptions } from "../generated/combat/MovementOptions";
 import type { MovementPreview } from "../generated/combat/MovementPreview";
 import type { MovementPreviewQuery } from "../generated/combat/MovementPreviewQuery";
 import type { MovementQuery } from "../generated/combat/MovementQuery";
+import type { PendingResolution } from "../generated/combat/PendingResolution";
 import type { ParticipantId } from "../generated/combat/ParticipantId";
-import type { QueryError } from "../generated/combat/QueryError";
 import type { TargetOptions } from "../generated/combat/TargetOptions";
 import type { TargetQuery } from "../generated/combat/TargetQuery";
-import type { TransportError } from "../generated/combat/TransportError";
 
 export async function combatDefinitions(): Promise<CreatureDefinition[]> {
   return invoke<CreatureDefinition[]>("combat_definitions");
@@ -41,8 +40,9 @@ export async function combatDemoParticipant(
 
 export async function combatCreateEncounter(
   encounterId: string,
+  includeDiceTest = false,
 ): Promise<EncounterSummary> {
-  return invoke<EncounterSummary>("combat_create_encounter", { encounterId });
+  return invoke<EncounterSummary>("combat_create_encounter", { encounterId, includeDiceTest });
 }
 
 export async function combatListEncounters(): Promise<EncounterSummary[]> {
@@ -57,8 +57,9 @@ export async function combatSnapshot(
 
 export async function combatEvents(
   encounterId: string,
+  afterSequence = 0,
 ): Promise<CombatEvent[]> {
-  return invoke<CombatEvent[]>("combat_events", { encounterId });
+  return invoke<CombatEvent[]>("combat_events", { encounterId, afterSequence });
 }
 
 export async function combatLegalActions(
@@ -85,84 +86,23 @@ export async function combatValidTargets(
   return invoke<TargetOptions>("combat_valid_targets", { query });
 }
 
+export async function combatPreviewAttack(command: CommandEnvelope): Promise<PendingResolution> {
+  return invoke<PendingResolution>("combat_preview_attack", { command });
+}
+
 export async function combatSubmit(
   command: CommandEnvelope,
 ): Promise<CommandOutcome> {
   return invoke<CommandOutcome>("combat_submit", { command });
 }
 
-const TRANSPORT_CODES = [
-  "ENCOUNTER_NOT_FOUND",
-  "STORAGE",
-  "EVENT_ID_GENERATION",
-  "INVALID_STATE",
-  "CONCURRENT_MODIFICATION",
-] as const;
-
-const QUERY_CODES = [
-  "ENCOUNTER_NOT_FOUND",
-  "DECISION_NOT_FOUND",
-  "REVISION_CONFLICT",
-  "UNKNOWN_ACTOR",
-  "UNAUTHORIZED",
-  "STORAGE",
-  "INVALID_STATE",
-] as const;
-
-export function asTransportError(value: unknown): TransportError | null {
-  if (typeof value !== "object" || value === null) {
-    return null;
-  }
-  const candidate = value as Record<string, unknown>;
-  if (
-    typeof candidate.code !== "string" ||
-    !TRANSPORT_CODES.includes(
-      candidate.code as (typeof TRANSPORT_CODES)[number],
-    ) ||
-    typeof candidate.message !== "string"
-  ) {
-    return null;
-  }
-  return value as TransportError;
-}
-
-export function asQueryError(value: unknown): QueryError | null {
-  if (typeof value !== "object" || value === null) {
-    return null;
-  }
-  const candidate = value as Record<string, unknown>;
-  if (
-    typeof candidate.code !== "string" ||
-    !QUERY_CODES.includes(candidate.code as (typeof QUERY_CODES)[number])
-  ) {
-    return null;
-  }
-  return value as QueryError;
-}
-
-export type IpcFailure =
-  | { kind: "transport"; error: TransportError }
-  | { kind: "query"; error: QueryError }
-  | { kind: "unknown" };
-
-export function classifyIpcFailure(value: unknown): IpcFailure {
-  const transport = asTransportError(value);
-  if (transport) {
-    return { kind: "transport", error: transport };
-  }
-  const query = asQueryError(value);
-  if (query) {
-    return { kind: "query", error: query };
-  }
-  return { kind: "unknown" };
-}
+export { asTransportError, asQueryError, classifyIpcFailure, type IpcFailure } from "./ipcErrors";
 
 export function activeRollRequest(
   snapshot: CombatSnapshot,
 ): import("../generated/combat/PendingResolution").PendingResolution | null {
-  return (
-    snapshot.pending.find((pending) => pending.rollRequest !== null) ?? null
-  );
+  const pending = snapshot.pending.at(-1);
+  return pending?.rollRequest ? pending : null;
 }
 
 export function participantLabel(

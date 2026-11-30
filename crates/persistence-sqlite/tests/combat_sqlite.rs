@@ -279,3 +279,85 @@ fn unsupported_schema_version_is_rejected() {
         Ok(_) => panic!("unsupported schema version must be rejected"),
     }
 }
+
+#[test]
+fn incremental_reads_match_complete_journal_after_reopen() {
+    use encounter_forge_domain::EventSequence;
+
+    let temp = TempDir::new().expect("temp directory");
+    let path = temp_db(&temp);
+    let encounter = EncounterId::new(ENCOUNTER).expect("valid encounter ID");
+    let commands = scenario_commands();
+    let mut gateway = create_sqlite(&path);
+    for envelope in &commands {
+        expect_accepted(gateway.submit(envelope.clone()).expect("submit"));
+    }
+    let journal = gateway.events(&encounter).expect("complete journal");
+    let snapshot = gateway.snapshot(&encounter).expect("projection");
+    drop(gateway);
+
+    let gateway = open_sqlite(&path).expect("reopen");
+    for cursor in 0..=snapshot.last_sequence.get() {
+        assert_eq!(
+            gateway
+                .events_after(&encounter, EventSequence::new(cursor))
+                .expect("event tail"),
+            journal[cursor as usize..],
+        );
+    }
+    let context = gateway
+        .repository()
+        .load_command_context(&encounter, &commands[0].command_id)
+        .expect("command context")
+        .expect("encounter");
+    assert_eq!(context.state.read_model().expect("projection"), snapshot);
+    assert!(context.receipt.is_some());
+}
+
+#[test]
+fn corrupted_journal_is_rejected_even_after_validation_cache_is_warm() {
+    // Each mutation is committed by a separate connection, as it would be
+    // after an out-of-band edit or corruption of a stored save.
+    for mutation in [
+        "DELETE FROM combat_events WHERE sequence = 1",
+        "DELETE FROM combat_events WHERE sequence = 2",
+        "DELETE FROM combat_events WHERE sequence = (SELECT MAX(sequence) FROM combat_events)",
+        "DELETE FROM combat_events",
+        "UPDATE combat_events SET event_json = json_set(event_json, '$.metadata.sequence', 99) WHERE sequence = 1",
+        "UPDATE combat_events SET event_json = json_set(event_json, '$.metadata.encounterId', 'wrong-encounter') WHERE sequence = 1",
+        "UPDATE combat_events SET event_json = json_set(event_json, '$.metadata.revision', 99) WHERE sequence = 1",
+        "UPDATE combat_events SET event_json = json_set(event_json, '$.metadata.eventId', (SELECT json_extract(event_json, '$.metadata.eventId') FROM combat_events WHERE sequence = 1)) WHERE sequence = 2",
+        "UPDATE combat_events SET sequence = 0 WHERE sequence = 1",
+        "DELETE FROM combat_receipts WHERE revision = 1",
+        "UPDATE combat_receipts SET revision = 99 WHERE revision = 1",
+    ] {
+        let temp = TempDir::new().expect("temp directory");
+        let path = temp_db(&temp);
+        let encounter = EncounterId::new(ENCOUNTER).expect("valid encounter ID");
+        let mut gateway = create_sqlite(&path);
+        for envelope in scenario_commands() {
+            expect_accepted(gateway.submit(envelope).expect("submit"));
+        }
+        assert!(
+            gateway.snapshot(&encounter).is_ok(),
+            "warm the verified history"
+        );
+        let writer = rusqlite::Connection::open(&path).expect("external connection");
+        writer.execute(mutation, []).expect("inject corruption");
+        drop(writer);
+        assert!(
+            gateway.snapshot(&encounter).is_err(),
+            "cached read accepted: {mutation}"
+        );
+        assert!(
+            gateway.repository().load(&encounter).is_err(),
+            "full read accepted: {mutation}"
+        );
+        drop(gateway);
+        let reopened = open_sqlite(&path).expect("reopen");
+        assert!(
+            reopened.snapshot(&encounter).is_err(),
+            "reopen accepted: {mutation}"
+        );
+    }
+}

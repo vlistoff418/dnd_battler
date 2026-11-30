@@ -2,8 +2,8 @@
 //!
 //! The goblin follows the SRD 5.1 stat block (CC-BY-4.0); the hero is
 //! original Encounter Forge demo content. A versioned content pack with
-//! catalog import arrives with S5-001; until then these two definitions are
-//! the only built-in combat content and are pinned per encounter.
+//! catalog import arrives with S5-001. A separate original multi-dice demo
+//! profile is available in dedicated test encounters.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -263,9 +263,58 @@ pub fn demo_hero() -> CreatureDefinition {
     }
 }
 
+/// Original test content: multiple dice of one size and a second typed
+/// component. Its own definition ID keeps existing demo heroes and saves
+/// unchanged. No new combat rule or published stat block is introduced.
+pub fn demo_multi_dice_hero() -> CreatureDefinition {
+    let mut hero = demo_hero();
+    hero.id = id("demo-multi-dice-hero");
+    hero.name = LocalizedText::bilingual("Dice-test hero", "Тестовый герой кубов");
+    hero.origin = provenance(
+        "ef-demo-original",
+        "CC0-1.0",
+        "Original Encounter Forge multi-dice test profile; no published stat block",
+    );
+    hero.attacks = vec![AttackProfile {
+        id: id("demo-multi-dice-strike"),
+        name: LocalizedText::bilingual(
+            "Test strike (2d6 + 2 + 1d4)",
+            "Тестовый удар (2d6 + 2 + 1d4)",
+        ),
+        kind: AttackKind::MeleeWeapon,
+        reach_feet: 5,
+        normal_range_feet: None,
+        long_range_feet: None,
+        bonus: AttackBonusModel::Derived {
+            ability: None,
+            proficient: true,
+            additional_bonus: 0,
+        },
+        damage: vec![
+            DamageComponent {
+                dice: vec![DamageDice { sides: 6, count: 2 }],
+                flat_bonus: 2,
+                damage_type: DamageType::Slashing,
+                magical: false,
+            },
+            DamageComponent {
+                dice: vec![DamageDice { sides: 4, count: 1 }],
+                flat_bonus: 0,
+                damage_type: DamageType::Fire,
+                magical: false,
+            },
+        ],
+        properties: BTreeSet::new(),
+        versatile_damage: None,
+        ammunition_resource: None,
+        support: SupportStatus::Automated,
+    }];
+    hero
+}
+
 /// Definitions available to the setup view of the vertical slice.
 pub fn demo_definitions() -> Vec<CreatureDefinition> {
-    vec![demo_goblin(), demo_hero()]
+    vec![demo_goblin(), demo_hero(), demo_multi_dice_hero()]
 }
 
 /// Empty 12x12 demo map with a short wall and a difficult-terrain patch so

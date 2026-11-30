@@ -1107,3 +1107,115 @@ fn target_and_action_queries_expose_weapon_attacks() {
         .expect("attack option");
     assert_eq!(attack.status, ActionAvailability::RequiresSelection);
 }
+
+#[test]
+fn attack_preview_is_read_only_and_matches_the_committed_request() {
+    let (mut gateway, revision) = started_battle();
+    let encounter = fixture::id::<EncounterId>("encounter-1");
+    let command = attack_command(
+        "preview-attack",
+        revision,
+        "shortbow",
+        "goblin-2",
+        vec!["test-advantage".to_owned()],
+        Vec::new(),
+    );
+    let before = gateway.snapshot(&encounter).expect("snapshot");
+    let journal = gateway.events(&encounter).expect("events");
+    let preview = gateway.preview_attack(&command).expect("preview");
+    assert_eq!(
+        preview.roll_request.as_ref().expect("attack roll").groups[0].count,
+        2
+    );
+    assert_eq!(
+        gateway.preview_attack(&command).expect("repeat preview"),
+        preview
+    );
+    assert_eq!(gateway.snapshot(&encounter).expect("snapshot"), before);
+    assert_eq!(gateway.events(&encounter).expect("events"), journal);
+    let context = gateway
+        .repository()
+        .load_command_context(&encounter, &command.command_id)
+        .expect("context")
+        .expect("encounter");
+    assert!(context.receipt.is_none());
+
+    let mut stale = command.clone();
+    stale.expected_revision = Revision::ZERO;
+    assert_eq!(
+        gateway.preview_attack(&stale),
+        Err(QueryError::RevisionConflict {
+            current_revision: Revision::new(revision),
+        })
+    );
+    let mut unauthorized = command.clone();
+    unauthorized.source = CommandSource::Human {
+        controller_id: fixture::id("unknown-controller"),
+    };
+    assert_eq!(
+        gateway.preview_attack(&unauthorized),
+        Err(QueryError::Unauthorized)
+    );
+    let mut non_attack = command.clone();
+    non_attack.payload = CombatCommand::EndTurn {};
+    assert_eq!(
+        gateway.preview_attack(&non_attack),
+        Err(QueryError::InvalidState)
+    );
+    assert_eq!(gateway.snapshot(&encounter).expect("snapshot"), before);
+    assert_eq!(gateway.events(&encounter).expect("events"), journal);
+
+    let (_, events) = accepted(gateway.submit(command).expect("submit attack"));
+    assert_eq!(
+        pending_roll(&events),
+        preview.roll_request.expect("preview roll")
+    );
+    let after = gateway.snapshot(&encounter).expect("snapshot");
+    let before_actor = before
+        .participants
+        .iter()
+        .find(|p| p.id.as_str() == "goblin-1")
+        .unwrap();
+    let after_actor = after
+        .participants
+        .iter()
+        .find(|p| p.id.as_str() == "goblin-1")
+        .unwrap();
+    assert_eq!(
+        after_actor.economy.actions_remaining + 1,
+        before_actor.economy.actions_remaining
+    );
+    assert_eq!(
+        after_actor.resources[&fixture::id::<ResourceId>("arrows")].current() + 1,
+        before_actor.resources[&fixture::id::<ResourceId>("arrows")].current()
+    );
+}
+
+#[test]
+fn dice_test_profile_uses_existing_multi_group_and_critical_rules() {
+    let definition = encounter_forge_application::demo::demo_multi_dice_hero();
+    definition.validate().expect("valid demo definition");
+    let profile = &definition.attacks[0];
+    let (groups, modifiers) = attack::damage_groups(profile, false, false).expect("normal damage");
+    assert_eq!(
+        groups
+            .iter()
+            .map(|g| (g.sides, g.count))
+            .collect::<Vec<_>>(),
+        vec![(6, 2), (4, 1)]
+    );
+    let (critical, critical_modifiers) =
+        attack::damage_groups(profile, false, true).expect("critical damage");
+    assert_eq!(
+        critical
+            .iter()
+            .map(|g| (g.sides, g.count))
+            .collect::<Vec<_>>(),
+        vec![(6, 4), (4, 2)]
+    );
+    assert_eq!(
+        modifiers.iter().map(|m| m.value).collect::<Vec<_>>(),
+        vec![2, 0]
+    );
+    assert_eq!(critical_modifiers, modifiers);
+}

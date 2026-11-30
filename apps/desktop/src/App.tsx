@@ -1,6 +1,5 @@
 import { isTauri } from "@tauri-apps/api/core";
-import { useCallback, useEffect, useState } from "react";
-import { EncounterView } from "./combat/EncounterView";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { translations, type Locale } from "./combat/i18n";
 import {
   classifyIpcFailure,
@@ -8,6 +7,11 @@ import {
   combatListEncounters,
 } from "./combat/ipc";
 import type { EncounterSummary } from "./generated/combat/EncounterSummary";
+
+// Keep the combat UI (including Pixi) out of the initial encounter-list chunk.
+const EncounterView = lazy(() =>
+  import("./combat/EncounterView").then((module) => ({ default: module.EncounterView })),
+);
 
 export default function App() {
   const [locale, setLocale] = useState<Locale>("ru");
@@ -38,7 +42,7 @@ export default function App() {
     void refreshList();
   }, [refreshList]);
 
-  const createEncounter = async (): Promise<void> => {
+  const createEncounter = async (includeDiceTest = false): Promise<void> => {
     if (busy) {
       return;
     }
@@ -47,6 +51,7 @@ export default function App() {
     try {
       const summary = await combatCreateEncounter(
         `encounter-${crypto.randomUUID()}`,
+        includeDiceTest,
       );
       await refreshList();
       setOpenEncounter(summary.encounterId);
@@ -99,6 +104,9 @@ export default function App() {
             >
               {text.newEncounter}
             </button>
+            <button type="button" disabled={busy} onClick={() => void createEncounter(true)}>
+              {text.newMultiDiceEncounter}
+            </button>
           </div>
           {encounters.length === 0 ? (
             <p>{text.noEncounters}</p>
@@ -122,15 +130,18 @@ export default function App() {
           )}
         </section>
       ) : (
-        <EncounterView
-          encounterId={openEncounter}
-          locale={locale}
-          t={text}
-          onExit={() => {
-            setOpenEncounter(null);
-            void refreshList();
-          }}
-        />
+        <Suspense fallback={<p role="status">{text.statusBusy}</p>}>
+          <EncounterView
+            key={openEncounter}
+            encounterId={openEncounter}
+            locale={locale}
+            t={text}
+            onExit={() => {
+              setOpenEncounter(null);
+              void refreshList();
+            }}
+          />
+        </Suspense>
       )}
     </main>
   );

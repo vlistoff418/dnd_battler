@@ -98,3 +98,24 @@ fn ui_round_fixture_replays_through_desktop_session() {
         .expect("snapshot after replay");
     assert_eq!(snapshot_after_replay, expected_snapshot);
 }
+
+#[test]
+fn dice_test_encounter_pins_the_extra_profile_without_changing_normal_encounters() {
+    let temp = tempfile::tempdir().expect("temp directory");
+    let state = CombatState::new(temp.path().to_path_buf());
+    let normal = state.create_encounter("normal").expect("normal encounter");
+    let test = state
+        .create_encounter_with_dice_test("dice-test", true)
+        .expect("dice test encounter");
+    let normal = state
+        .snapshot(&normal.encounter_id)
+        .expect("normal snapshot");
+    let test = state.snapshot(&test.encounter_id).expect("test snapshot");
+    assert_eq!(normal.definitions.len(), 2);
+    assert_eq!(test.definitions.len(), 3);
+    assert!(
+        test.definitions
+            .iter()
+            .any(|definition| definition.id.as_str() == "demo-multi-dice-hero")
+    );
+}

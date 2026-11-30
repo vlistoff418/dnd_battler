@@ -37,6 +37,8 @@ export function CombatMapView({
     void createCombatMap(host, latest.current.label, {
       onCellClick: (cell) => latest.current.callbacks.onCellClick(cell),
       onCellHover: (cell) => latest.current.callbacks.onCellHover(cell),
+      onKeyboardStep: (delta) => latest.current.callbacks.onKeyboardStep(delta),
+      onKeyboardSelect: () => latest.current.callbacks.onKeyboardSelect(),
       onTokenDrop: (tokenId, cell) =>
         latest.current.callbacks.onTokenDrop(tokenId, cell),
       onCancel: () => latest.current.callbacks.onCancel(),
