@@ -1,0 +1,10 @@
+# MAP-08 — Areas of effect (P0 primitives)
+
+- **Edition / ruleset:** D&D 5e 2014, `dnd-5e-2014`, ruleset version 1.
+- **Source:** product specification §4.6, §2.2 (area policy) and §9.4 (dedup, shared implementation); R3, official Basic Rules 2014, [Spellcasting](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/spellcasting), "Areas of Effect" (cone width equals distance, cube/line/sphere origins).
+- **Source check:** 2026-11-30. Direct dndbeyond fetch timed out; cone/line/sphere shape definitions re-verified against the SRD 5.1-derived rules dataset (5e-bits/5e-srd-api, 2014 rules JSON) and the Wizards Basic Rules PDF mirror.
+- **Interpretation:** P0 primitives are sphere (2D slice, also used for cylinders), cone, cube, line (length × width), axis-aligned rectangle and explicit cell sets. A cell belongs to an area when its cell center is inside the shape — the explicit `center_in_area` digital-table assumption from spec §2.2, shown to the operator. A circle is Euclidean and never equals the Chebyshev movement square. Cone and line directions are quantized to eight compass directions (documented quantization per spec §13.4); all membership math is exact integer arithmetic in milli-feet (i128 for products). Large targets overlapping several cells are reported once (§9.4 dedup). Preview and confirmation share this single implementation; Pixi only draws results.
+- **Support:** automated geometry queries; template-specific origin/height rules, spread around corners, coverage variants and manual include/exclude with reason are assisted/P1. Spell integration arrives with S4-002.
+- **Handler:** `crates/spatial/src/area.rs` (`AreaShape`, `cells_in_area`, `footprints_in_area`, `Direction8`).
+- **Tests:** `crates/spatial/tests/geometry.rs` (`areas_use_center_in_area_and_dedupe_large_targets` — circle-vs-square corner, cone spread boundaries, line width, cube, rectangle, custom cells clipped to the map, large-target dedup, shape validation).
+- **License / provenance:** rules facts from SRD 5.1 / Basic Rules 2014, CC BY 4.0 (R1/R3/R9); no closed-book text or artwork is copied. No affiliation with Wizards of the Coast is claimed.

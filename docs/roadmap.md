@@ -6,7 +6,7 @@ Status vocabulary: `NOT_STARTED`, `IN_PROGRESS`, `DONE`, `BLOCKED`, `ACCEPTED_WI
 
 ## Current state
 
-**S0-001 — ACCEPTED_WITH_LIMITATIONS** (operator-approved revised acceptance, 2026-11-29; published commit `f32d00b`). ADR-001 accepted. **S1-001 — DONE**; **S1-002 — DONE** (headless dice/initiative/turns, 2026-11-29). **Next: S2-001.** Ordinary combat actions, map automation and durable combat journal are not implemented; all 40 original acceptance scenarios remain NOT_VERIFIED.
+**S0-001 — ACCEPTED_WITH_LIMITATIONS** (operator-approved revised acceptance, 2026-11-29; published commit `f32d00b`). ADR-001 accepted. **S1-001 — DONE**; **S1-002 — DONE** (headless dice/initiative/turns, 2026-11-29). **S2-001 — DONE** (headless map/movement, 2026-11-30). **Next: S2-002.** Ordinary combat actions, attack/damage automation, durable combat journal and all UI are not implemented; all 40 original acceptance scenarios remain NOT_VERIFIED.
 
 S0 operator-provided evidence: workspace/headless Rust 21/21, frontend 7/7, native IPC 10/10, drift 12/12, frozen lockfile, typecheck/lint/fmt/Clippy/build and native Release succeeded. SQLite 7/7, version 3.54.1, WAL/FULL/FK and timeout 5000 ms verified on reopen, real deferred-FK COMMIT error 787 and rollback/no false ACK verified. Native Windows 11 Pro x64 build 26300, Ryzen 5 7500F, 31.61 GB RAM, RTX 4060 Ti driver 32.0.16.1088; WebView2 158.0.4370.33 path-derived inventory. WebGL 2 via ANGLE/D3D11, max texture 16384, DPR 1, 100×100/100 tokens, resize/remount and save/close/relaunch/load reported; keyboard operation reported. Release CSP `REJECTED_BY_CSP`; navigation/new-window denial tested in Dev. Final reported executable SHA-256 `3C97A16E1377EB43DE34A5DB9891C6877A9F99680E149941D36D4079A802FA17`.
 
@@ -50,13 +50,15 @@ Implement scripted/auto/manual inputs, initiative, turn lifecycle, resource econ
 
 ### S2-001 — Map, footprints and movement
 
-**NOT_STARTED** · Depends on: S1-002
+**DONE** · Depends on: S1-002
 
 Implement grid/calibration, A*/Dijkstra, terrain, footprint, movement legality, pure preview and conservative cover. Reaction interruption final integration S3.
 
 - Spec: 4.1–4.6, 3.4; requirements: MAP-01, MAP-02…06, MAP-07, MAP-08, UI-01, UI-03, UI-04.
 - Acceptance links: AT-01, AT-04, AT-39.
 - Task checks: Geometry and movement tests; UI portions verified in S2-003; no fabricated visibility.
+- Evidence (2026-11-30): new headless `spatial` crate (Chebyshev/footprint distances, step validation with wall edges and diagonal corner-cut ban, swept footprint, occupancy pass-through, budgeted Dijkstra, deterministic A*, eight-direction cone/line/sphere/cube/rectangle/cell-set areas with center-in-area, conservative integer-DDA cover ray); domain `MapDefinition` (5 ft grid, calibration, terrain/wall layers); engine commands `SetMap`/`PlaceParticipant`/`Move`/`Dash` with planner validation plus reducer revalidation, movement budget and events `MapSet`/`ParticipantPlaced`/`MovementCompleted`/`Dashed`; read ports `reachable_cells` (real Dijkstra), `preview_move` (pure, UI-04) and `estimate_cover` (Unknown + reason, never fabricated). 13 spatial geometry tests and 9 `combat_movement.rs` integration tests cover AT-01/AT-04/AT-39 headless parts, replay/hash determinism and rejection-without-mutation. Full verification: fmt, Clippy `--all-targets -D warnings`, 74 workspace tests, build, S0 drift (12 files), combat drift (18 files). Rule records: `docs/rules/map-01-map-grid.md`, `map-02-06-movement.md`, `map-07-cover.md`, `map-08-areas.md`.
+- Remaining: UI portions of AT-01/AT-04/AT-39 and UI-01/03/04 rendering land in S2-003, so the original AT scenarios stay NOT_VERIFIED (partial headless evidence only). Reaction interruption of movement is S3-002; fly/swim/climb/burrow, forced movement, squeezing and the faction-relation matrix are explicit rulings/future tasks; combat TS DTOs are still unpublished.
 
 ### S2-002 — Profile, weapon attack and basic damage
 

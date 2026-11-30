@@ -443,7 +443,8 @@ fn read_ports_return_cloned_models_and_explicitly_unsupported_queries() {
             actor: fixture::id("goblin-1"),
         })
         .expect("movement response");
-    assert_eq!(movement.status, ActionAvailability::RequiresRuling);
+    assert_eq!(movement.status, ActionAvailability::Unavailable);
+    assert_eq!(movement.reason_codes, vec![QueryReasonCode::MapNotSet]);
     assert!(movement.cells.is_empty());
     let targets = gateway
         .valid_targets(&TargetQuery {

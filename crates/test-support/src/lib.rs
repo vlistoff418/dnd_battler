@@ -136,6 +136,10 @@ pub fn definition() -> CreatureDefinition {
 }
 
 pub fn participant(name: &str) -> EncounterParticipant {
+    participant_at(name, 0, 0)
+}
+
+pub fn participant_at(name: &str, x: i32, y: i32) -> EncounterParticipant {
     let definition = definition();
     let mut hp = HitPointState::new(definition.combat_stats.hit_points.base_maximum);
     hp.hit_dice = definition.combat_stats.hit_points.hit_dice.clone();
@@ -143,7 +147,7 @@ pub fn participant(name: &str) -> EncounterParticipant {
         id: id(name),
         definition: definition.versioned_ref(),
         faction: id("monsters"),
-        position: Some(GridPosition { x: 0, y: 0 }),
+        position: Some(GridPosition { x, y }),
         footprint: Footprint {
             width_cells: 1,
             height_cells: 1,
@@ -236,6 +240,25 @@ pub fn setup_state() -> EncounterState {
         .expect("valid definition")
         .with_participant(participant("goblin-1"))
         .expect("valid first participant")
+}
+
+/// Empty 12x12 grid map for movement tests.
+pub fn basic_map() -> MapDefinition {
+    MapDefinition {
+        id: id("fixture-map"),
+        revision: DefinitionRevision::ONE,
+        name: LocalizedText::bilingual("Fixture map", "Тестовая карта"),
+        grid: MapGrid {
+            cell_size_ft: GRID_CELL_SIZE_FT_5E,
+            width_cells: 12,
+            height_cells: 12,
+        },
+        asset: None,
+        calibration: None,
+        difficult_cells: BTreeSet::new(),
+        blocked_cells: BTreeSet::new(),
+        blocked_edges: BTreeSet::new(),
+    }
 }
 
 pub fn command(

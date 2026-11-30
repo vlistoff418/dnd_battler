@@ -5,6 +5,7 @@ members = [
     "crates/combat-engine",
     "crates/domain",
     "crates/persistence-sqlite",
+    "crates/spatial",
     "crates/test-support",
 ]
 resolver = "3"

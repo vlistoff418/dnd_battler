@@ -3,8 +3,8 @@ use std::collections::BTreeSet;
 use encounter_forge_domain::{
     ActionId, CausationId, ChoiceId, CommandId, ControllerId, CorrelationId, DecisionId,
     EncounterId, EncounterParticipant, EventId, EventSequence, GridPosition, HandlerPhaseId,
-    LocalizedText, ParticipantId, ResourceId, Revision, RollRequestId, RuleHandlerRef,
-    RuleSourceRef, RulesetRef, TurnId,
+    LocalizedText, MapDefinition, ParticipantId, ResourceId, Revision, RollRequestId,
+    RuleHandlerRef, RuleSourceRef, RulesetRef, TurnId,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -63,6 +63,15 @@ pub enum CombatCommand {
     AddParticipant {
         participant: Box<EncounterParticipant>,
     },
+    /// Setup command; pins the scene map and validates already placed tokens.
+    SetMap {
+        map: Box<MapDefinition>,
+    },
+    /// Setup placement of a token on the grid (UI-01); legality is validated.
+    PlaceParticipant {
+        participant: ParticipantId,
+        position: GridPosition,
+    },
     BeginInitiativeSetup {},
     SetSurprised {
         participant: ParticipantId,
@@ -78,6 +87,14 @@ pub enum CombatCommand {
     SubmitRoll {
         submission: RollSubmission,
     },
+    /// Voluntary movement of the active participant along an explicit anchor
+    /// path. The engine revalidates every step and the movement budget.
+    Move {
+        path: Vec<GridPosition>,
+        mode: MovementMode,
+    },
+    /// Dash action: spend the action, gain movement equal to the walk speed.
+    Dash {},
     EndTurn {},
     SpendReaction {
         participant: ParticipantId,
@@ -144,6 +161,16 @@ impl RulingOperation {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum MovementMode {
+    Walk,
+    Fly,
+    Swim,
+    Climb,
+    Burrow,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct GameTime {
@@ -205,6 +232,24 @@ pub struct CombatEvent {
 pub enum EventPayload {
     ParticipantAdded {
         participant: Box<EncounterParticipant>,
+    },
+    MapSet {
+        map: Box<MapDefinition>,
+    },
+    ParticipantPlaced {
+        participant: ParticipantId,
+        position: GridPosition,
+    },
+    MovementCompleted {
+        participant: ParticipantId,
+        mode: MovementMode,
+        from: GridPosition,
+        path: Vec<GridPosition>,
+        feet_spent: u32,
+    },
+    Dashed {
+        participant: ParticipantId,
+        added_feet: u32,
     },
     ScenePhaseChanged {
         from: ScenePhase,
@@ -493,6 +538,10 @@ pub enum RejectionCode {
     NotYourTurn,
     NoPendingResolution,
     InsufficientResource,
+    MapNotSet,
+    InvalidMap,
+    MovementBlocked,
+    InsufficientMovement,
     RequiresRuling,
     StateOverflow,
 }
@@ -518,6 +567,7 @@ pub struct CombatSnapshot {
     pub revision: Revision,
     pub last_sequence: EventSequence,
     pub phase: ScenePhase,
+    pub map: Option<MapDefinition>,
     pub participants: Vec<encounter_forge_domain::EncounterParticipant>,
     pub definitions: Vec<encounter_forge_domain::CreatureDefinition>,
     pub effects: Vec<encounter_forge_domain::EffectInstance>,

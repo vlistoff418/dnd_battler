@@ -34,12 +34,16 @@
       "type": "string",
       "enum": [
         "addParticipant",
+        "setMap",
+        "placeParticipant",
         "beginInitiativeSetup",
         "setSurprised",
         "requestInitiativeRoll",
         "startEncounter",
         "requestRoll",
         "submitRoll",
+        "move",
+        "dash",
         "endTurn",
         "spendReaction",
         "pause",
@@ -97,7 +101,11 @@
         "REQUIRES_SELECTION",
         "REQUIRES_RULING",
         "NO_PENDING_DECISION",
-        "UNSUPPORTED_RULE"
+        "UNSUPPORTED_RULE",
+        "MAP_NOT_SET",
+        "NOT_ACTIVE_PARTICIPANT",
+        "INSUFFICIENT_MOVEMENT",
+        "MOVEMENT_BLOCKED"
       ]
     },
     "ResourceCost": {

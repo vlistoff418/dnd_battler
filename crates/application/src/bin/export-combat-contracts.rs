@@ -6,9 +6,9 @@ use std::{
 };
 
 use encounter_forge_application::combat::{
-    ActionOptions, CombatCommandPort, CombatGateway, CombatReadPort, EncounterRecord,
-    InMemoryCombatRepository, MovementOptions, QueryError, StaticControllerPolicy, TargetOptions,
-    TransportError,
+    ActionOptions, CombatCommandPort, CombatGateway, CombatReadPort, CoverEstimate,
+    EncounterRecord, InMemoryCombatRepository, MovementOptions, MovementPreview, QueryError,
+    StaticControllerPolicy, TargetOptions, TransportError,
 };
 use encounter_forge_combat_engine::{
     COMBAT_CONTRACT_VERSION, CombatCommand, CombatSnapshot, CommandEnvelope, CommandOutcome,
@@ -87,6 +87,8 @@ fn generated_artifacts() -> Result<Vec<Artifact>, String> {
         schema::<RecordedRoll>("packages/contracts/combat/v1/RecordedRoll.schema.json")?,
         schema::<ActionOptions>("packages/contracts/combat/v1/ActionOptions.schema.json")?,
         schema::<MovementOptions>("packages/contracts/combat/v1/MovementOptions.schema.json")?,
+        schema::<MovementPreview>("packages/contracts/combat/v1/MovementPreview.schema.json")?,
+        schema::<CoverEstimate>("packages/contracts/combat/v1/CoverEstimate.schema.json")?,
         schema::<TargetOptions>("packages/contracts/combat/v1/TargetOptions.schema.json")?,
         schema::<TransportError>("packages/contracts/combat/v1/TransportError.schema.json")?,
         schema::<QueryError>("packages/contracts/combat/v1/QueryError.schema.json")?,
@@ -116,6 +118,8 @@ fn generated_artifacts() -> Result<Vec<Artifact>, String> {
                     "packages/contracts/combat/v1/RecordedRoll.schema.json",
                     "packages/contracts/combat/v1/ActionOptions.schema.json",
                     "packages/contracts/combat/v1/MovementOptions.schema.json",
+                    "packages/contracts/combat/v1/MovementPreview.schema.json",
+                    "packages/contracts/combat/v1/CoverEstimate.schema.json",
                     "packages/contracts/combat/v1/TargetOptions.schema.json",
                     "packages/contracts/combat/v1/TransportError.schema.json",
                     "packages/contracts/combat/v1/QueryError.schema.json"

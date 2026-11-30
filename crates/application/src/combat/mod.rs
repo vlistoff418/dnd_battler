@@ -15,7 +15,8 @@ pub use ports::{
     EncounterRecord, InMemoryCombatRepository, QueryError, TransportError, TransportErrorCode,
 };
 pub use query::{
-    ActionAvailability, ActionCommandKind, ActionOption, ActionOptions, ActionQuery,
-    MovementOptions, MovementQuery, QueryReasonCode, SelectionRequirements, TargetOptions,
-    TargetQuery,
+    ActionAvailability, ActionCommandKind, ActionOption, ActionOptions, ActionQuery, CoverEstimate,
+    CoverQuery, CoverReason, CoverStatus, MovementOptions, MovementPreview, MovementPreviewQuery,
+    MovementPreviewStep, MovementQuery, QueryReasonCode, ReachableCell, SelectionRequirements,
+    TargetOptions, TargetQuery,
 };

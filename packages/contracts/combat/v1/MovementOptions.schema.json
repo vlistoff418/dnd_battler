@@ -6,7 +6,7 @@
     "cells": {
       "type": "array",
       "items": {
-        "$ref": "#/$defs/GridPosition"
+        "$ref": "#/$defs/ReachableCell"
       }
     },
     "reasonCodes": {
@@ -66,7 +66,29 @@
         "REQUIRES_SELECTION",
         "REQUIRES_RULING",
         "NO_PENDING_DECISION",
-        "UNSUPPORTED_RULE"
+        "UNSUPPORTED_RULE",
+        "MAP_NOT_SET",
+        "NOT_ACTIVE_PARTICIPANT",
+        "INSUFFICIENT_MOVEMENT",
+        "MOVEMENT_BLOCKED"
+      ]
+    },
+    "ReachableCell": {
+      "type": "object",
+      "properties": {
+        "costFeet": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "position": {
+          "$ref": "#/$defs/GridPosition"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "position",
+        "costFeet"
       ]
     }
   }

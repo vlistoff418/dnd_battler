@@ -13,6 +13,7 @@
       "state": "awaitCommand"
     }
   },
+  "map": null,
   "participants": [],
   "definitions": [],
   "effects": [],
@@ -25,5 +26,5 @@
     "round": 0,
     "turn": null
   },
-  "canonicalHash": "58e15c5c0c958b6a0a335d6be9c3bcba20043089eae6e3e9d4615d8c3526f04c"
+  "canonicalHash": "ddbd2cdd42d74fe8f754881fc51cdd7a0fe907cc37440ce082a18bc40e30bad8"
 }

@@ -7,11 +7,13 @@
 mod creature;
 mod error;
 mod id;
+mod map;
 mod value;
 
 pub use creature::*;
 pub use error::DomainError;
 pub use id::*;
+pub use map::*;
 pub use value::*;
 
 #[cfg(test)]

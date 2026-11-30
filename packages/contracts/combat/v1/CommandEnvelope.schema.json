@@ -167,6 +167,46 @@
           ]
         },
         {
+          "description": "Setup command; pins the scene map and validates already placed tokens.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "setMap"
+            },
+            "map": {
+              "$ref": "#/$defs/MapDefinition"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "map"
+          ]
+        },
+        {
+          "description": "Setup placement of a token on the grid (UI-01); legality is validated.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "placeParticipant"
+            },
+            "participant": {
+              "$ref": "#/$defs/ParticipantId"
+            },
+            "position": {
+              "$ref": "#/$defs/GridPosition"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "participant",
+            "position"
+          ]
+        },
+        {
           "type": "object",
           "properties": {
             "kind": {
@@ -265,6 +305,45 @@
           "required": [
             "kind",
             "submission"
+          ]
+        },
+        {
+          "description": "Voluntary movement of the active participant along an explicit anchor\npath. The engine revalidates every step and the movement budget.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "move"
+            },
+            "mode": {
+              "$ref": "#/$defs/MovementMode"
+            },
+            "path": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/GridPosition"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "path",
+            "mode"
+          ]
+        },
+        {
+          "description": "Dash action: spend the action, gain movement equal to the walk speed.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "dash"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
           ]
         },
         {
@@ -689,6 +768,48 @@
         "heightCells"
       ]
     },
+    "GridCalibration": {
+      "description": "Display calibration for an imported background image. Purely presentational:\ncombat geometry never depends on pixels (spec §4.1–4.2).",
+      "type": "object",
+      "properties": {
+        "cellSizePx": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "offsetXPx": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "offsetYPx": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "cellSizePx",
+        "offsetXPx",
+        "offsetYPx"
+      ]
+    },
+    "GridEdge": {
+      "description": "An undirected wall between two orthogonally adjacent cells. Endpoints are\nnormalized so `a < b` in cell ordering; construct via [`GridEdge::between`].",
+      "type": "object",
+      "properties": {
+        "a": {
+          "$ref": "#/$defs/GridPosition"
+        },
+        "b": {
+          "$ref": "#/$defs/GridPosition"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "a",
+        "b"
+      ]
+    },
     "GridPosition": {
       "type": "object",
       "properties": {
@@ -782,6 +903,163 @@
         "dying",
         "stable",
         "dead"
+      ]
+    },
+    "LocalizedText": {
+      "type": "object",
+      "properties": {
+        "values": {
+          "type": "object",
+          "properties": {
+            "en": {
+              "type": "string"
+            },
+            "ru": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "values"
+      ]
+    },
+    "MapAssetRef": {
+      "type": "object",
+      "properties": {
+        "contentHash": {
+          "type": "string"
+        },
+        "heightPx": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "widthPx": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "contentHash",
+        "widthPx",
+        "heightPx"
+      ]
+    },
+    "MapDefinition": {
+      "description": "Scene map: grid, optional background asset with calibration, and the\nterrain/wall layers stored independently of any image (spec §4.1–4.3).",
+      "type": "object",
+      "properties": {
+        "asset": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MapAssetRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "blockedCells": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GridPosition"
+          },
+          "uniqueItems": true
+        },
+        "blockedEdges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GridEdge"
+          },
+          "uniqueItems": true
+        },
+        "calibration": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GridCalibration"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "difficultCells": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GridPosition"
+          },
+          "uniqueItems": true
+        },
+        "grid": {
+          "$ref": "#/$defs/MapGrid"
+        },
+        "id": {
+          "$ref": "#/$defs/MapId"
+        },
+        "name": {
+          "$ref": "#/$defs/LocalizedText"
+        },
+        "revision": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "revision",
+        "name",
+        "grid",
+        "difficultCells",
+        "blockedCells",
+        "blockedEdges"
+      ]
+    },
+    "MapGrid": {
+      "type": "object",
+      "properties": {
+        "cellSizeFt": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "heightCells": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "widthCells": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "cellSizeFt",
+        "widthCells",
+        "heightCells"
+      ]
+    },
+    "MapId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1
+    },
+    "MovementMode": {
+      "type": "string",
+      "enum": [
+        "walk",
+        "fly",
+        "swim",
+        "climb",
+        "burrow"
       ]
     },
     "ParticipantId": {

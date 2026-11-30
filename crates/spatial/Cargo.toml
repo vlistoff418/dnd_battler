@@ -1,0 +1,11 @@
+[package]
+name = "encounter-forge-spatial"
+version = "0.1.0"
+edition.workspace = true
+rust-version = "1.100.0"
+publish = false
+
+[dependencies]
+encounter-forge-domain = { path = "../domain" }
+schemars = "=1.2.3"
+serde = { version = "=1.0.229", features = ["derive"] }

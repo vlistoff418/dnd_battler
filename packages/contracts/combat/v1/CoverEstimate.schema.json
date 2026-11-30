@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CoverEstimate",
+  "type": "object",
+  "properties": {
+    "degree": {
+      "description": "Never derived automatically in P0; reserved for operator-marked cover.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CoverDegree"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "reasonCodes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/CoverReason"
+      }
+    },
+    "revision": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "status": {
+      "$ref": "#/$defs/CoverStatus"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "revision",
+    "status",
+    "reasonCodes"
+  ],
+  "$defs": {
+    "CoverDegree": {
+      "description": "Cover degrees from the 2014 rules (half / three-quarters / full). P0 never\nderives a degree automatically; the geometric helper only reports ray\nobstructions, and degrees are assigned by the operator (spec §4.5).",
+      "type": "string",
+      "enum": [
+        "half",
+        "threeQuarters",
+        "full"
+      ]
+    },
+    "CoverReason": {
+      "type": "string",
+      "enum": [
+        "RAY_CROSSES_OBSTRUCTION",
+        "NO_MAP_DATA",
+        "MISSING_POSITION"
+      ]
+    },
+    "CoverStatus": {
+      "oneOf": [
+        {
+          "description": "The geometric helper found no wall or blocking cell on the ray. This is\nnot a guarantee of visibility or absence of cover (spec §4.5).",
+          "type": "string",
+          "const": "noObstructionDetected"
+        },
+        {
+          "description": "The helper cannot give an exact answer; the operator must decide.",
+          "type": "string",
+          "const": "unknown"
+        }
+      ]
+    }
+  }
+}

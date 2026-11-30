@@ -45,6 +45,16 @@
       "format": "uint32",
       "minimum": 0
     },
+    "map": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MapDefinition"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "participants": {
       "type": "array",
       "items": {
@@ -1500,6 +1510,48 @@
         "round"
       ]
     },
+    "GridCalibration": {
+      "description": "Display calibration for an imported background image. Purely presentational:\ncombat geometry never depends on pixels (spec §4.1–4.2).",
+      "type": "object",
+      "properties": {
+        "cellSizePx": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "offsetXPx": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "offsetYPx": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "cellSizePx",
+        "offsetXPx",
+        "offsetYPx"
+      ]
+    },
+    "GridEdge": {
+      "description": "An undirected wall between two orthogonally adjacent cells. Endpoints are\nnormalized so `a < b` in cell ordering; construct via [`GridEdge::between`].",
+      "type": "object",
+      "properties": {
+        "a": {
+          "$ref": "#/$defs/GridPosition"
+        },
+        "b": {
+          "$ref": "#/$defs/GridPosition"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "a",
+        "b"
+      ]
+    },
     "GridPosition": {
       "type": "object",
       "properties": {
@@ -1701,6 +1753,132 @@
       "required": [
         "values"
       ]
+    },
+    "MapAssetRef": {
+      "type": "object",
+      "properties": {
+        "contentHash": {
+          "type": "string"
+        },
+        "heightPx": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "widthPx": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "contentHash",
+        "widthPx",
+        "heightPx"
+      ]
+    },
+    "MapDefinition": {
+      "description": "Scene map: grid, optional background asset with calibration, and the\nterrain/wall layers stored independently of any image (spec §4.1–4.3).",
+      "type": "object",
+      "properties": {
+        "asset": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MapAssetRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "blockedCells": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GridPosition"
+          },
+          "uniqueItems": true
+        },
+        "blockedEdges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GridEdge"
+          },
+          "uniqueItems": true
+        },
+        "calibration": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GridCalibration"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "difficultCells": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GridPosition"
+          },
+          "uniqueItems": true
+        },
+        "grid": {
+          "$ref": "#/$defs/MapGrid"
+        },
+        "id": {
+          "$ref": "#/$defs/MapId"
+        },
+        "name": {
+          "$ref": "#/$defs/LocalizedText"
+        },
+        "revision": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "revision",
+        "name",
+        "grid",
+        "difficultCells",
+        "blockedCells",
+        "blockedEdges"
+      ]
+    },
+    "MapGrid": {
+      "type": "object",
+      "properties": {
+        "cellSizeFt": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "heightCells": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "widthCells": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "cellSizeFt",
+        "widthCells",
+        "heightCells"
+      ]
+    },
+    "MapId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1
     },
     "MonsterStatBlock": {
       "type": "object",

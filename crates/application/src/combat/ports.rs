@@ -9,7 +9,8 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::{
-    ActionOptions, ActionQuery, MovementOptions, MovementQuery, TargetOptions, TargetQuery,
+    ActionOptions, ActionQuery, CoverEstimate, CoverQuery, MovementOptions, MovementPreview,
+    MovementPreviewQuery, MovementQuery, TargetOptions, TargetQuery,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -78,6 +79,10 @@ pub trait CombatReadPort {
     fn legal_actions(&self, query: &ActionQuery) -> Result<ActionOptions, QueryError>;
 
     fn reachable_cells(&self, query: &MovementQuery) -> Result<MovementOptions, QueryError>;
+
+    fn preview_move(&self, query: &MovementPreviewQuery) -> Result<MovementPreview, QueryError>;
+
+    fn estimate_cover(&self, query: &CoverQuery) -> Result<CoverEstimate, QueryError>;
 
     fn valid_targets(&self, query: &TargetQuery) -> Result<TargetOptions, QueryError>;
 }

@@ -1,7 +1,10 @@
 use encounter_forge_combat_engine::{
-    CommandSource, EncounterState, PendingResolutionId, ResolutionState, ResourceCost, ScenePhase,
+    CommandSource, EncounterState, MovementMode, PendingResolutionId, ResolutionState,
+    ResourceCost, ScenePhase,
 };
-use encounter_forge_domain::{ActionId, EncounterId, GridPosition, ParticipantId, Revision};
+use encounter_forge_domain::{
+    ActionId, CoverDegree, EncounterId, GridPosition, ParticipantId, Revision,
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -18,12 +21,16 @@ pub struct ActionQuery {
 #[serde(rename_all = "camelCase")]
 pub enum ActionCommandKind {
     AddParticipant,
+    SetMap,
+    PlaceParticipant,
     BeginInitiativeSetup,
     SetSurprised,
     RequestInitiativeRoll,
     StartEncounter,
     RequestRoll,
     SubmitRoll,
+    Move,
+    Dash,
     EndTurn,
     SpendReaction,
     Pause,
@@ -50,6 +57,10 @@ pub enum QueryReasonCode {
     RequiresRuling,
     NoPendingDecision,
     UnsupportedRule,
+    MapNotSet,
+    NotActiveParticipant,
+    InsufficientMovement,
+    MovementBlocked,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
@@ -105,13 +116,88 @@ pub struct MovementQuery {
     pub actor: ParticipantId,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ReachableCell {
+    pub position: GridPosition,
+    pub cost_feet: u32,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct MovementOptions {
     pub revision: Revision,
     pub status: ActionAvailability,
     pub reason_codes: Vec<QueryReasonCode>,
-    pub cells: Vec<GridPosition>,
+    pub cells: Vec<ReachableCell>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MovementPreviewQuery {
+    pub encounter_id: EncounterId,
+    pub expected_revision: Revision,
+    pub actor: ParticipantId,
+    pub path: Vec<GridPosition>,
+    pub mode: MovementMode,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MovementPreviewStep {
+    pub from: GridPosition,
+    pub to: GridPosition,
+    pub cost_feet: u32,
+    pub difficult: bool,
+}
+
+/// Pure preview (UI-04): never mutates state and never rolls dice.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MovementPreview {
+    pub revision: Revision,
+    pub status: ActionAvailability,
+    pub reason_codes: Vec<QueryReasonCode>,
+    pub steps: Vec<MovementPreviewStep>,
+    pub total_cost_feet: u32,
+    pub budget_feet: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CoverQuery {
+    pub encounter_id: EncounterId,
+    pub expected_revision: Revision,
+    pub attacker: ParticipantId,
+    pub target: ParticipantId,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum CoverStatus {
+    /// The geometric helper found no wall or blocking cell on the ray. This is
+    /// not a guarantee of visibility or absence of cover (spec §4.5).
+    NoObstructionDetected,
+    /// The helper cannot give an exact answer; the operator must decide.
+    Unknown,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum CoverReason {
+    RayCrossesObstruction,
+    NoMapData,
+    MissingPosition,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CoverEstimate {
+    pub revision: Revision,
+    pub status: CoverStatus,
+    /// Never derived automatically in P0; reserved for operator-marked cover.
+    pub degree: Option<CoverDegree>,
+    pub reason_codes: Vec<CoverReason>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -142,6 +228,18 @@ pub(crate) fn legal_actions(state: &EncounterState, query: &ActionQuery) -> Acti
             );
             add.selection.requires_definition = true;
             actions.push(add);
+            let mut set_map = ActionOption::new(
+                ActionCommandKind::SetMap,
+                ActionAvailability::RequiresSelection,
+            );
+            set_map.selection.requires_definition = true;
+            actions.push(set_map);
+            let mut place = ActionOption::new(
+                ActionCommandKind::PlaceParticipant,
+                ActionAvailability::RequiresSelection,
+            );
+            place.selection.requires_target = true;
+            actions.push(place);
             let mut surprise = ActionOption::new(
                 ActionCommandKind::SetSurprised,
                 ActionAvailability::RequiresSelection,
@@ -205,6 +303,33 @@ pub(crate) fn legal_actions(state: &EncounterState, query: &ActionQuery) -> Acti
                             );
                             request_roll.selection.requires_actor = true;
                             actions.push(request_roll);
+                            let mut movement = ActionOption::new(
+                                ActionCommandKind::Move,
+                                if state.map().is_some() {
+                                    ActionAvailability::RequiresSelection
+                                } else {
+                                    ActionAvailability::Unavailable
+                                },
+                            );
+                            movement.selection.requires_actor = true;
+                            movement.selection.requires_path = true;
+                            if state.map().is_none() {
+                                movement.reason_codes = vec![QueryReasonCode::MapNotSet];
+                            }
+                            actions.push(movement);
+                            let dash = ActionOption::new(
+                                ActionCommandKind::Dash,
+                                if query.actor.as_ref().is_some_and(|actor| {
+                                    state.participant(actor).is_some_and(|participant| {
+                                        participant.economy.actions_remaining > 0
+                                    })
+                                }) {
+                                    ActionAvailability::Available
+                                } else {
+                                    ActionAvailability::Unavailable
+                                },
+                            );
+                            actions.push(dash);
                             actions.push(ActionOption::new(
                                 ActionCommandKind::EndTurn,
                                 ActionAvailability::Available,
@@ -281,12 +406,17 @@ pub(crate) fn legal_actions(state: &EncounterState, query: &ActionQuery) -> Acti
     }
 }
 
-pub(crate) fn unsupported_movement(state: &EncounterState) -> MovementOptions {
+pub(crate) fn movement_options(
+    state: &EncounterState,
+    status: ActionAvailability,
+    reason_codes: Vec<QueryReasonCode>,
+    cells: Vec<ReachableCell>,
+) -> MovementOptions {
     MovementOptions {
         revision: state.revision(),
-        status: ActionAvailability::RequiresRuling,
-        reason_codes: vec![QueryReasonCode::UnsupportedRule],
-        cells: Vec::new(),
+        status,
+        reason_codes,
+        cells,
     }
 }
 

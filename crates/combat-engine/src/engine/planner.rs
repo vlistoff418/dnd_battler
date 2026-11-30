@@ -2,7 +2,8 @@ use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 
 use encounter_forge_domain::{
-    CheckModifierModel, DomainError, HandlerVersion, LocalizedText, ProficiencyLevel, RuleId,
+    CheckModifierModel, DomainError, GridPosition, HandlerVersion, LocalizedText, ProficiencyLevel,
+    RuleId,
 };
 
 use super::*;
@@ -14,6 +15,11 @@ pub(super) fn plan(
 ) -> Result<Vec<EventPayload>, CommandRejection> {
     match &command.payload {
         CombatCommand::AddParticipant { participant } => add_participant(current, participant),
+        CombatCommand::SetMap { map } => set_map(current, map),
+        CombatCommand::PlaceParticipant {
+            participant,
+            position,
+        } => place_participant(current, participant, *position),
         CombatCommand::BeginInitiativeSetup {} => begin_initiative_setup(current),
         CombatCommand::SetSurprised {
             participant,
@@ -25,6 +31,8 @@ pub(super) fn plan(
         CombatCommand::StartEncounter {} => start_encounter(current, command),
         CombatCommand::RequestRoll { roll } => request_roll(current, command, roll),
         CombatCommand::SubmitRoll { submission } => submit_roll(current, command, submission, dice),
+        CombatCommand::Move { path, mode } => move_participant(current, command, path, *mode),
+        CombatCommand::Dash {} => dash(current, command),
         CombatCommand::EndTurn {} => end_turn(current, command),
         CombatCommand::SpendReaction { participant } => {
             spend_reaction(current, command, participant)
@@ -74,9 +82,241 @@ fn add_participant(
             "participant definition reference does not match",
         ));
     }
+    if let (Some(map), Some(position)) = (current.map(), participant.position) {
+        movement::validate_placement(
+            map,
+            &current.participants,
+            &participant.id,
+            position,
+            participant.footprint,
+        )
+        .map_err(placement_rejection)?;
+    }
     Ok(vec![EventPayload::ParticipantAdded {
         participant: Box::new(participant.clone()),
     }])
+}
+
+fn set_map(
+    current: &EncounterState,
+    map: &encounter_forge_domain::MapDefinition,
+) -> Result<Vec<EventPayload>, CommandRejection> {
+    if current.phase != ScenePhase::Setup {
+        return Err(rej(
+            RejectionCode::InvalidPhase,
+            "the map can only be set during Setup",
+        ));
+    }
+    map.validate()
+        .map_err(|_| rej(RejectionCode::InvalidMap, "invalid map definition"))?;
+    movement::validate_placed_positions(map, &current.participants).map_err(placement_rejection)?;
+    Ok(vec![EventPayload::MapSet {
+        map: Box::new(map.clone()),
+    }])
+}
+
+fn place_participant(
+    current: &EncounterState,
+    participant: &ParticipantId,
+    position: GridPosition,
+) -> Result<Vec<EventPayload>, CommandRejection> {
+    if current.phase != ScenePhase::Setup {
+        return Err(rej(
+            RejectionCode::InvalidPhase,
+            "tokens can only be placed during Setup",
+        ));
+    }
+    let target = current
+        .participants
+        .get(participant)
+        .ok_or_else(|| rej(RejectionCode::UnknownActor, "unknown participant"))?;
+    if let Some(map) = current.map() {
+        movement::validate_placement(
+            map,
+            &current.participants,
+            participant,
+            position,
+            target.footprint,
+        )
+        .map_err(placement_rejection)?;
+    }
+    Ok(vec![EventPayload::ParticipantPlaced {
+        participant: participant.clone(),
+        position,
+    }])
+}
+
+fn move_participant(
+    current: &EncounterState,
+    command: &CommandEnvelope,
+    path: &[GridPosition],
+    mode: MovementMode,
+) -> Result<Vec<EventPayload>, CommandRejection> {
+    if !matches!(
+        current.phase,
+        ScenePhase::Active {
+            resolution: ResolutionState::AwaitCommand
+        }
+    ) {
+        return Err(rej(
+            RejectionCode::InvalidPhase,
+            "movement requires an active turn without pending windows",
+        ));
+    }
+    let turn = current
+        .active_turn
+        .clone()
+        .ok_or_else(|| rej(RejectionCode::InvalidPhase, "no active turn"))?;
+    let actor = command
+        .actor
+        .as_ref()
+        .ok_or_else(|| rej(RejectionCode::UnknownActor, "movement requires an actor"))?;
+    if *actor != turn.participant {
+        return Err(rej(
+            RejectionCode::NotYourTurn,
+            "only the active participant can move voluntarily",
+        ));
+    }
+    let legality = movement::check_move(current, actor, mode, path).map_err(move_rejection)?;
+    Ok(vec![EventPayload::MovementCompleted {
+        participant: actor.clone(),
+        mode,
+        from: legality.start,
+        path: path.to_vec(),
+        feet_spent: legality.path.total_ft,
+    }])
+}
+
+fn dash(
+    current: &EncounterState,
+    command: &CommandEnvelope,
+) -> Result<Vec<EventPayload>, CommandRejection> {
+    if !matches!(
+        current.phase,
+        ScenePhase::Active {
+            resolution: ResolutionState::AwaitCommand
+        }
+    ) {
+        return Err(rej(
+            RejectionCode::InvalidPhase,
+            "dash requires an active turn without pending windows",
+        ));
+    }
+    let turn = current
+        .active_turn
+        .clone()
+        .ok_or_else(|| rej(RejectionCode::InvalidPhase, "no active turn"))?;
+    let actor = command
+        .actor
+        .as_ref()
+        .ok_or_else(|| rej(RejectionCode::UnknownActor, "dash requires an actor"))?;
+    if *actor != turn.participant {
+        return Err(rej(
+            RejectionCode::NotYourTurn,
+            "only the active participant can dash",
+        ));
+    }
+    let participant = current
+        .participants
+        .get(actor)
+        .ok_or_else(|| rej(RejectionCode::UnknownActor, "unknown participant"))?;
+    if participant.economy.actions_remaining == 0 {
+        return Err(rej(
+            RejectionCode::InsufficientResource,
+            "dash requires an available action",
+        ));
+    }
+    let added_feet = movement::dash_speed(current, actor).ok_or_else(|| {
+        rej(
+            RejectionCode::UnknownDefinition,
+            "missing participant definition",
+        )
+    })?;
+    Ok(vec![EventPayload::Dashed {
+        participant: actor.clone(),
+        added_feet,
+    }])
+}
+
+fn placement_rejection(error: movement::PlacementError) -> CommandRejection {
+    match error {
+        movement::PlacementError::OutsideMap => rej(
+            RejectionCode::InvalidParticipant,
+            "position is outside the map",
+        ),
+        movement::PlacementError::BlockedTerrain => rej(
+            RejectionCode::InvalidParticipant,
+            "position overlaps blocking terrain",
+        ),
+        movement::PlacementError::Overlap { .. } => rej(
+            RejectionCode::InvalidParticipant,
+            "position overlaps another participant",
+        ),
+        movement::PlacementError::MissingPosition { .. } => rej(
+            RejectionCode::InvalidParticipant,
+            "every participant needs a position on the map",
+        ),
+    }
+}
+
+fn move_rejection(error: movement::MoveLegalityError) -> CommandRejection {
+    match error {
+        movement::MoveLegalityError::MapNotSet => {
+            rej(RejectionCode::MapNotSet, "the scene has no map")
+        }
+        movement::MoveLegalityError::UnknownParticipant => {
+            rej(RejectionCode::UnknownActor, "unknown moving participant")
+        }
+        movement::MoveLegalityError::MissingPosition => rej(
+            RejectionCode::MovementBlocked,
+            "the participant has no position on the map",
+        ),
+        movement::MoveLegalityError::UnsupportedMode => rej(
+            RejectionCode::RequiresRuling,
+            "only walk movement is automated in P0",
+        ),
+        movement::MoveLegalityError::PathTooLong => {
+            rej(RejectionCode::MovementBlocked, "the path is too long")
+        }
+        movement::MoveLegalityError::InvalidMover => rej(
+            RejectionCode::MovementBlocked,
+            "unsupported mover footprint",
+        ),
+        movement::MoveLegalityError::Path(rejection) => match rejection {
+            encounter_forge_spatial::PathRejection::EmptyPath => {
+                rej(RejectionCode::MovementBlocked, "the path is empty")
+            }
+            encounter_forge_spatial::PathRejection::StepNotAdjacent { .. } => rej(
+                RejectionCode::MovementBlocked,
+                "each path step must move to an adjacent cell",
+            ),
+            encounter_forge_spatial::PathRejection::StepOutOfBounds { .. } => {
+                rej(RejectionCode::MovementBlocked, "the path leaves the map")
+            }
+            encounter_forge_spatial::PathRejection::StepBlocked { .. } => rej(
+                RejectionCode::MovementBlocked,
+                "the path crosses blocking terrain",
+            ),
+            encounter_forge_spatial::PathRejection::StepWall { .. } => {
+                rej(RejectionCode::MovementBlocked, "the path crosses a wall")
+            }
+            encounter_forge_spatial::PathRejection::StepHostileCreature { .. } => rej(
+                RejectionCode::MovementBlocked,
+                "the path crosses a hostile creature",
+            ),
+            encounter_forge_spatial::PathRejection::EndOccupied => rej(
+                RejectionCode::MovementBlocked,
+                "cannot end movement in an occupied space",
+            ),
+            encounter_forge_spatial::PathRejection::ArithmeticOverflow => {
+                rej(RejectionCode::StateOverflow, "movement cost overflow")
+            }
+        },
+        movement::MoveLegalityError::ExceedsBudget { .. } => rej(
+            RejectionCode::InsufficientMovement,
+            "the path exceeds the remaining movement budget",
+        ),
+    }
 }
 
 fn begin_initiative_setup(current: &EncounterState) -> Result<Vec<EventPayload>, CommandRejection> {
@@ -85,6 +325,10 @@ fn begin_initiative_setup(current: &EncounterState) -> Result<Vec<EventPayload>,
             RejectionCode::InvalidPhase,
             "initiative setup requires Setup",
         ));
+    }
+    if let Some(map) = current.map() {
+        movement::validate_all_positions(map, &current.participants)
+            .map_err(placement_rejection)?;
     }
     Ok(vec![EventPayload::ScenePhaseChanged {
         from: ScenePhase::Setup,

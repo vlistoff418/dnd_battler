@@ -2,7 +2,7 @@
 
 Локальный desktop-симулятор боя D&D 5e (2014). Авторитетное ядро Rust, интерфейс React/TypeScript, карта PixiJS/WebGL, Tauri 2 и SQLite. Не требует облака или LLM во время игры.
 
-**Состояние:** S1-002 (dice, initiative и turn machine) завершён 29.11.2026. S0-001 принят с ограничениями; ADR-001 принят. Реализованы headless domain, события/replay, revision/idempotency, command gateway, scripted/auto/manual кубы, инициатива и машина ходов с in-memory портом. Обычные боевые действия, карта и production event store ещё не реализованы. Следующая задача: S2-001. Полный статус и критерии приёмки: [дорожная карта](docs/roadmap.md).
+**Состояние:** S2-001 (карта, footprint и перемещение) завершён 30.11.2026. S0-001 принят с ограничениями; ADR-001 принят. Реализованы headless domain, события/replay, revision/idempotency, command gateway, scripted/auto/manual кубы, инициатива, машина ходов, spatial-геометрия (A*/Dijkstra, местность, стены, области, консервативное укрытие) и команды Move/Dash с in-memory портом. Обычные боевые действия, атаки, production event store и UI ещё не реализованы. Следующая задача: S2-002. Полный статус и критерии приёмки: [дорожная карта](docs/roadmap.md).
 
 ## Разработка на Windows
 
@@ -34,9 +34,9 @@ cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 cargo build --workspace --locked
-# Headless (S0 persistence and S1 core)
-cargo test -p encounter-forge-domain -p encounter-forge-combat-engine -p encounter-forge-application -p encounter-forge-test-support -p encounter-forge-persistence-sqlite --locked
-cargo clippy -p encounter-forge-domain -p encounter-forge-combat-engine -p encounter-forge-application -p encounter-forge-test-support -p encounter-forge-persistence-sqlite --all-targets --locked -- -D warnings
+# Headless (S0 persistence, S1 core, S2 spatial)
+cargo test -p encounter-forge-domain -p encounter-forge-spatial -p encounter-forge-combat-engine -p encounter-forge-application -p encounter-forge-test-support -p encounter-forge-persistence-sqlite --locked
+cargo clippy -p encounter-forge-domain -p encounter-forge-spatial -p encounter-forge-combat-engine -p encounter-forge-application -p encounter-forge-test-support -p encounter-forge-persistence-sqlite --all-targets --locked -- -D warnings
 # Generated contracts and storage
 cargo run -p encounter-forge-application --bin export-s0-contracts --locked -- --check
 cargo run -p encounter-forge-application --bin export-combat-contracts --locked -- --check

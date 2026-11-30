@@ -53,7 +53,11 @@
         "REQUIRES_SELECTION",
         "REQUIRES_RULING",
         "NO_PENDING_DECISION",
-        "UNSUPPORTED_RULE"
+        "UNSUPPORTED_RULE",
+        "MAP_NOT_SET",
+        "NOT_ACTIVE_PARTICIPANT",
+        "INSUFFICIENT_MOVEMENT",
+        "MOVEMENT_BLOCKED"
       ]
     }
   }

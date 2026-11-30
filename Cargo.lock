@@ -773,6 +773,7 @@ version = "0.1.0"
 dependencies = [
  "encounter-forge-combat-engine",
  "encounter-forge-domain",
+ "encounter-forge-spatial",
  "encounter-forge-test-support",
  "hex",
  "schemars 1.2.3",
@@ -787,6 +788,7 @@ name = "encounter-forge-combat-engine"
 version = "0.1.0"
 dependencies = [
  "encounter-forge-domain",
+ "encounter-forge-spatial",
  "hex",
  "schemars 1.2.3",
  "serde",
@@ -821,6 +823,15 @@ dependencies = [
  "rusqlite",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "encounter-forge-spatial"
+version = "0.1.0"
+dependencies = [
+ "encounter-forge-domain",
+ "schemars 1.2.3",
+ "serde",
 ]
 
 [[package]]

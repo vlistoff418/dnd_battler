@@ -120,6 +120,8 @@ impl ControllerPolicy for StaticControllerPolicy {
 pub fn required_permission(command: &CombatCommand) -> Permission {
     match command {
         CombatCommand::AddParticipant { .. }
+        | CombatCommand::SetMap { .. }
+        | CombatCommand::PlaceParticipant { .. }
         | CombatCommand::BeginInitiativeSetup {}
         | CombatCommand::SetSurprised { .. }
         | CombatCommand::RequestInitiativeRoll { .. }
@@ -130,6 +132,8 @@ pub fn required_permission(command: &CombatCommand) -> Permission {
         CombatCommand::ResolveDecision { .. }
         | CombatCommand::RequestRoll { .. }
         | CombatCommand::SubmitRoll { .. }
+        | CombatCommand::Move { .. }
+        | CombatCommand::Dash {}
         | CombatCommand::EndTurn {}
         | CombatCommand::SpendReaction { .. } => Permission::ControlParticipant,
         CombatCommand::ApplyRuling { .. } => Permission::ApplyRuling,

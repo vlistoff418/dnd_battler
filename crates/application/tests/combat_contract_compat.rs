@@ -130,6 +130,8 @@ fn every_generated_schema_and_manifest_is_valid_json_with_the_expected_version()
         "RecordedRoll",
         "ActionOptions",
         "MovementOptions",
+        "MovementPreview",
+        "CoverEstimate",
         "TargetOptions",
         "TransportError",
         "QueryError",

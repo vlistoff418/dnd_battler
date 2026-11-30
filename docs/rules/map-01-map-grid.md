@@ -1,0 +1,10 @@
+# MAP-01 — Map grid, calibration and footprints
+
+- **Edition / ruleset:** D&D 5e 2014, `dnd-5e-2014`, ruleset version 1.
+- **Source:** product specification §§4.1–4.3 (map import/calibration, coordinates, layers); R2, official Basic Rules 2014, [Combat](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/combat), "Variant: Playing on a Grid" (squares represent 5 feet).
+- **Source check:** 2026-11-30. Direct dndbeyond fetch timed out; the 5 ft grid variant was re-verified against the SRD 5.1-derived rules dataset (5e-bits/5e-srd-api, 2014 rules JSON) and the Wizards Basic Rules PDF mirror. The 5 ft cell is a fixed product decision (spec §2.2); only pixel calibration varies.
+- **Interpretation:** `MapDefinition` stores the 5 ft grid, optional background asset reference with display calibration (cell size in px, offset, or derived from two points and a known distance), and terrain/wall layers independent of any image. Combat geometry uses integer cells and milli-feet `WorldPoint` only; pixels never enter game logic, so footprints and snapping are zoom-independent (AT-01 headless part). Tiny creatures use a full cell in P0; footprint and size category are separate data.
+- **Support:** automated headless (grid model, validation, calibration math, footprint placement legality). Image import, asset storage and rendering are UI/asset tasks verified in S2-003; UVTT import is P1.
+- **Handler:** `crates/domain/src/map.rs` (`MapDefinition`, `MapGrid`, `GridCalibration`, `WorldPoint`, `GridEdge`); placement validation in `crates/combat-engine/src/engine/movement.rs`.
+- **Tests:** `crates/spatial/tests/geometry.rs` (`calibration_from_two_points_derives_the_cell_size`, `map_validation_rejects_inconsistent_data`, footprint distance/center cases); `crates/application/tests/combat_movement.rs` (`setup_placement_and_map_validation_follow_footprints`, including the 2x2 token bounds case).
+- **License / provenance:** rules facts from SRD 5.1 / Basic Rules 2014, CC BY 4.0 (R1/R2/R9); no closed-book text or artwork is copied. No affiliation with Wizards of the Coast is claimed.

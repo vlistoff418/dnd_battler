@@ -102,6 +102,7 @@ typed_id!(HandlerPhaseId, "handler phase");
 typed_id!(InitiativeEntryId, "initiative entry");
 typed_id!(ItemId, "item");
 typed_id!(LanguageId, "language");
+typed_id!(MapId, "map");
 typed_id!(ParticipantId, "participant");
 typed_id!(ResourceId, "resource");
 typed_id!(RollContextId, "roll context");

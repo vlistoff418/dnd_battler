@@ -10,6 +10,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+pub mod movement;
 mod planner;
 use planner::plan;
 
@@ -17,9 +18,9 @@ use crate::{
     ActiveTurn, COMBAT_CONTRACT_VERSION, CombatCommand, CombatEvent, CombatSnapshot,
     CommandEnvelope, CommandRejection, DecisionChoice, DecisionContext, DiceGroup, DiceProvider,
     ENCOUNTER_SCHEMA_VERSION, EVENT_SCHEMA_VERSION, EventMetadata, EventPayload, GameTime,
-    InitiativeEntry, MAX_CONTINUATION_DEPTH, NoAutoDice, PendingResolution, PendingResolutionId,
-    RecordedRoll, RejectionCode, ResolutionState, RollKind, RollModifier, RollRequest,
-    RollResolutionError, Ruling, RulingOperation, ScenePhase, resolve_roll,
+    InitiativeEntry, MAX_CONTINUATION_DEPTH, MovementMode, NoAutoDice, PendingResolution,
+    PendingResolutionId, RecordedRoll, RejectionCode, ResolutionState, RollKind, RollModifier,
+    RollRequest, RollResolutionError, Ruling, RulingOperation, ScenePhase, resolve_roll,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -41,6 +42,7 @@ pub struct EncounterState {
     last_sequence: EventSequence,
     last_command_id: Option<CommandId>,
     phase: ScenePhase,
+    map: Option<encounter_forge_domain::MapDefinition>,
     participants: BTreeMap<ParticipantId, EncounterParticipant>,
     definitions: BTreeMap<DefinitionId, BTreeMap<DefinitionRevision, CreatureDefinition>>,
     effects: BTreeMap<EffectId, EffectInstance>,
@@ -63,6 +65,7 @@ impl EncounterState {
             last_sequence: EventSequence::ZERO,
             last_command_id: None,
             phase: ScenePhase::Setup,
+            map: None,
             participants: BTreeMap::new(),
             definitions: BTreeMap::new(),
             effects: BTreeMap::new(),
@@ -136,6 +139,10 @@ impl EncounterState {
         &self.phase
     }
 
+    pub fn map(&self) -> Option<&encounter_forge_domain::MapDefinition> {
+        self.map.as_ref()
+    }
+
     pub fn game_time(&self) -> &GameTime {
         &self.game_time
     }
@@ -201,6 +208,7 @@ impl EncounterState {
             revision: self.revision,
             last_sequence: self.last_sequence,
             phase: self.phase.clone(),
+            map: self.map.clone(),
             participants: self.participants.values().cloned().collect(),
             definitions: self
                 .definitions
@@ -446,6 +454,10 @@ fn rejection<E>(code: RejectionCode, details: &'static str) -> ExecuteError<E> {
 fn event_target(event: &EventPayload) -> Option<ParticipantId> {
     match event {
         EventPayload::ParticipantAdded { participant } => Some(participant.id.clone()),
+        EventPayload::MapSet { .. } => None,
+        EventPayload::ParticipantPlaced { participant, .. }
+        | EventPayload::MovementCompleted { participant, .. }
+        | EventPayload::Dashed { participant, .. } => Some(participant.clone()),
         EventPayload::DecisionOpened { pending } | EventPayload::RollRequested { pending } => {
             Some(pending.actor.clone())
         }
@@ -504,7 +516,146 @@ pub fn reduce(state: &mut EncounterState, event: CombatEvent) -> Result<(), Stat
             if candidate.phase != ScenePhase::Setup {
                 return Err(StateError::Invalid("participant added outside Setup"));
             }
+            if let (Some(map), Some(position)) = (&candidate.map, participant.position) {
+                movement::validate_placement(
+                    map,
+                    &candidate.participants,
+                    &participant.id,
+                    position,
+                    participant.footprint,
+                )
+                .map_err(|_| StateError::Invalid("illegal participant position"))?;
+            }
             candidate.insert_participant(participant.as_ref().clone())?;
+        }
+        EventPayload::MapSet { map } => {
+            if candidate.phase != ScenePhase::Setup {
+                return Err(StateError::Invalid("map set outside Setup"));
+            }
+            map.validate()
+                .map_err(|_| StateError::Invalid("invalid map definition"))?;
+            movement::validate_placed_positions(map, &candidate.participants)
+                .map_err(|_| StateError::Invalid("existing position conflicts with the map"))?;
+            candidate.map = Some(map.as_ref().clone());
+        }
+        EventPayload::ParticipantPlaced {
+            participant,
+            position,
+        } => {
+            if candidate.phase != ScenePhase::Setup {
+                return Err(StateError::Invalid("placement outside Setup"));
+            }
+            let footprint = candidate
+                .participants
+                .get(participant)
+                .ok_or(StateError::Invalid("placed participant missing"))?
+                .footprint;
+            if let Some(map) = &candidate.map {
+                movement::validate_placement(
+                    map,
+                    &candidate.participants,
+                    participant,
+                    *position,
+                    footprint,
+                )
+                .map_err(|_| StateError::Invalid("illegal placement"))?;
+            }
+            candidate
+                .participants
+                .get_mut(participant)
+                .ok_or(StateError::Invalid("placed participant missing"))?
+                .position = Some(*position);
+        }
+        EventPayload::MovementCompleted {
+            participant,
+            mode,
+            from,
+            path,
+            feet_spent,
+        } => {
+            if !matches!(
+                candidate.phase,
+                ScenePhase::Active {
+                    resolution: ResolutionState::AwaitCommand
+                }
+            ) {
+                return Err(StateError::Invalid(
+                    "movement requires an active turn without pending windows",
+                ));
+            }
+            let turn = candidate
+                .active_turn
+                .clone()
+                .ok_or(StateError::Invalid("movement without an active turn"))?;
+            if &turn.participant != participant
+                || event.metadata.actor.as_ref() != Some(participant)
+            {
+                return Err(StateError::Invalid("movement actor mismatch"));
+            }
+            let current = candidate
+                .participants
+                .get(participant)
+                .and_then(|mover| mover.position);
+            if current != Some(*from) {
+                return Err(StateError::Invalid(
+                    "movement start does not match position",
+                ));
+            }
+            let legality = movement::check_move(&candidate, participant, *mode, path)
+                .map_err(|_| StateError::Invalid("movement event failed revalidation"))?;
+            if legality.path.total_ft != *feet_spent {
+                return Err(StateError::Invalid("movement cost mismatch"));
+            }
+            let mover = candidate
+                .participants
+                .get_mut(participant)
+                .ok_or(StateError::Invalid("moving participant missing"))?;
+            mover.economy.movement_feet_remaining = mover
+                .economy
+                .movement_feet_remaining
+                .checked_sub(*feet_spent)
+                .ok_or(StateError::Invalid("movement budget underflow"))?;
+            mover.position = Some(legality.path.destination);
+        }
+        EventPayload::Dashed {
+            participant,
+            added_feet,
+        } => {
+            if !matches!(
+                candidate.phase,
+                ScenePhase::Active {
+                    resolution: ResolutionState::AwaitCommand
+                }
+            ) {
+                return Err(StateError::Invalid("dash requires an active turn"));
+            }
+            let turn = candidate
+                .active_turn
+                .clone()
+                .ok_or(StateError::Invalid("dash without an active turn"))?;
+            if &turn.participant != participant
+                || event.metadata.actor.as_ref() != Some(participant)
+            {
+                return Err(StateError::Invalid("dash actor mismatch"));
+            }
+            let expected = movement::dash_speed(&candidate, participant)
+                .ok_or(StateError::Invalid("dash participant missing"))?;
+            if expected != *added_feet {
+                return Err(StateError::Invalid("dash speed mismatch"));
+            }
+            let mover = candidate
+                .participants
+                .get_mut(participant)
+                .ok_or(StateError::Invalid("dashing participant missing"))?;
+            if mover.economy.actions_remaining == 0 {
+                return Err(StateError::Invalid("dash requires an action"));
+            }
+            mover.economy.actions_remaining -= 1;
+            mover.economy.movement_feet_remaining = mover
+                .economy
+                .movement_feet_remaining
+                .checked_add(*added_feet)
+                .ok_or(StateError::Invalid("movement budget overflow"))?;
         }
         EventPayload::ScenePhaseChanged { from, to } => {
             if &candidate.phase != from || !EncounterState::validate_transition(from, to) {
