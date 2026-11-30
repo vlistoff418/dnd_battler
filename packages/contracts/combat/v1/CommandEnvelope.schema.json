@@ -51,6 +51,17 @@
     "payload"
   ],
   "$defs": {
+    "Ability": {
+      "type": "string",
+      "enum": [
+        "STRENGTH",
+        "DEXTERITY",
+        "CONSTITUTION",
+        "INTELLIGENCE",
+        "WISDOM",
+        "CHARISMA"
+      ]
+    },
     "ActionEconomyState": {
       "type": "object",
       "properties": {
@@ -132,6 +143,11 @@
         "allowedActionKinds",
         "restrictions"
       ]
+    },
+    "ActionId": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1
     },
     "AdvantageMode": {
       "type": "string",
@@ -344,6 +360,60 @@
           "additionalProperties": false,
           "required": [
             "kind"
+          ]
+        },
+        {
+          "description": "Attack action: one ordinary weapon attack against a target (ATK-01).\nAdvantage/disadvantage sources are declared, never stacked into 3d20.",
+          "type": "object",
+          "properties": {
+            "abilityChoice": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Ability"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "advantageSources": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "attack": {
+              "$ref": "#/$defs/ActionId"
+            },
+            "disadvantageSources": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "kind": {
+              "type": "string",
+              "const": "attack"
+            },
+            "target": {
+              "$ref": "#/$defs/ParticipantId"
+            },
+            "thrown": {
+              "type": "boolean"
+            },
+            "twoHanded": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "attack",
+            "target",
+            "twoHanded",
+            "thrown",
+            "advantageSources",
+            "disadvantageSources"
           ]
         },
         {

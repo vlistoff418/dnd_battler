@@ -447,6 +447,159 @@
         "modifiers"
       ]
     },
+    "AttackBonusModel": {
+      "oneOf": [
+        {
+          "description": "Computed from the ability score; `ability: None` uses the default\n(STR melee/thrown, DEX ranged; finesse allows an explicit choice).",
+          "type": "object",
+          "properties": {
+            "ability": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Ability"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "additionalBonus": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "kind": {
+              "type": "string",
+              "const": "derived"
+            },
+            "proficient": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "proficient",
+            "additionalBonus"
+          ]
+        },
+        {
+          "description": "An authoritative published bonus; proficiency is never added again.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "fixed"
+            },
+            "value": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "value"
+          ]
+        }
+      ]
+    },
+    "AttackKind": {
+      "type": "string",
+      "enum": [
+        "meleeWeapon",
+        "rangedWeapon"
+      ]
+    },
+    "AttackProfile": {
+      "type": "object",
+      "properties": {
+        "ammunitionResource": {
+          "description": "Ammunition resource spent per ranged attack (P0: one piece per attack).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ResourceId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "bonus": {
+          "$ref": "#/$defs/AttackBonusModel"
+        },
+        "damage": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DamageComponent"
+          }
+        },
+        "id": {
+          "$ref": "#/$defs/ActionId"
+        },
+        "kind": {
+          "$ref": "#/$defs/AttackKind"
+        },
+        "longRangeFeet": {
+          "description": "Long range; attacks beyond it are impossible, within it disadvantaged.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "name": {
+          "$ref": "#/$defs/LocalizedText"
+        },
+        "normalRangeFeet": {
+          "description": "Normal range for ranged and thrown attacks.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "properties": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WeaponProperty"
+          },
+          "uniqueItems": true
+        },
+        "reachFeet": {
+          "description": "Melee reach in feet (5 for ordinary weapons, 10 with Reach).",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "support": {
+          "$ref": "#/$defs/SupportStatus"
+        },
+        "versatileDamage": {
+          "description": "Versatile damage dice used when wielded with two hands.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DamageDice"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "reachFeet",
+        "bonus",
+        "damage",
+        "properties",
+        "support"
+      ]
+    },
     "CharacterProfile": {
       "type": "object",
       "properties": {
@@ -864,6 +1017,23 @@
           "properties": {
             "kind": {
               "type": "string",
+              "const": "roll"
+            },
+            "request": {
+              "$ref": "#/$defs/RollRequestId"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "request"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
               "const": "integer"
             },
             "value": {
@@ -889,6 +1059,13 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/ActionRef"
+          }
+        },
+        "attacks": {
+          "description": "Ordinary weapon attacks available to this creature (ATK-01).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AttackProfile"
           }
         },
         "combatStats": {
@@ -981,6 +1158,7 @@
         "defenses",
         "features",
         "actions",
+        "attacks",
         "spellcasting",
         "resources",
         "origin",
@@ -1082,6 +1260,34 @@
         "notes"
       ]
     },
+    "DamageComponent": {
+      "type": "object",
+      "properties": {
+        "damageType": {
+          "$ref": "#/$defs/DamageType"
+        },
+        "dice": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DamageDice"
+          }
+        },
+        "flatBonus": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "magical": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "dice",
+        "flatBonus",
+        "damageType",
+        "magical"
+      ]
+    },
     "DamageDefense": {
       "type": "object",
       "properties": {
@@ -1100,6 +1306,28 @@
       "required": [
         "damageType",
         "conditions"
+      ]
+    },
+    "DamageDice": {
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        },
+        "sides": {
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "sides",
+        "count"
       ]
     },
     "DamageType": {
@@ -2969,6 +3197,21 @@
         "id",
         "revision",
         "ruleset"
+      ]
+    },
+    "WeaponProperty": {
+      "type": "string",
+      "enum": [
+        "ammunition",
+        "finesse",
+        "heavy",
+        "light",
+        "loading",
+        "reach",
+        "thrown",
+        "twoHanded",
+        "versatile",
+        "special"
       ]
     }
   }

@@ -59,6 +59,13 @@ pub fn definition() -> CreatureDefinition {
         initial: 1,
         reset: ResourceReset::StartOfTurn,
     };
+    let arrows = ResourceDefinition {
+        id: id("arrows"),
+        name: LocalizedText::bilingual("Arrows", "Стрелы"),
+        maximum: 20,
+        initial: 20,
+        reset: ResourceReset::Never,
+    };
     CreatureDefinition {
         id: id("fixture-goblin"),
         revision: DefinitionRevision::ONE,
@@ -109,8 +116,48 @@ pub fn definition() -> CreatureDefinition {
         defenses: DefenseProfile::default(),
         features: Vec::new(),
         actions: Vec::new(),
+        attacks: vec![
+            AttackProfile {
+                id: id("scimitar"),
+                name: LocalizedText::bilingual("Scimitar", "Сабля"),
+                kind: AttackKind::MeleeWeapon,
+                reach_feet: 5,
+                normal_range_feet: None,
+                long_range_feet: None,
+                bonus: AttackBonusModel::Fixed { value: 4 },
+                damage: vec![DamageComponent {
+                    dice: vec![DamageDice { sides: 6, count: 1 }],
+                    flat_bonus: 2,
+                    damage_type: DamageType::Slashing,
+                    magical: false,
+                }],
+                properties: BTreeSet::from([WeaponProperty::Finesse, WeaponProperty::Light]),
+                versatile_damage: None,
+                ammunition_resource: None,
+                support: SupportStatus::Automated,
+            },
+            AttackProfile {
+                id: id("shortbow"),
+                name: LocalizedText::bilingual("Shortbow", "Короткий лук"),
+                kind: AttackKind::RangedWeapon,
+                reach_feet: 5,
+                normal_range_feet: Some(80),
+                long_range_feet: Some(320),
+                bonus: AttackBonusModel::Fixed { value: 4 },
+                damage: vec![DamageComponent {
+                    dice: vec![DamageDice { sides: 6, count: 1 }],
+                    flat_bonus: 2,
+                    damage_type: DamageType::Piercing,
+                    magical: false,
+                }],
+                properties: BTreeSet::from([WeaponProperty::Ammunition, WeaponProperty::TwoHanded]),
+                versatile_damage: None,
+                ammunition_resource: Some(id("arrows")),
+                support: SupportStatus::Automated,
+            },
+        ],
         spellcasting: Vec::new(),
-        resources: vec![resource],
+        resources: vec![resource, arrows],
         origin: ContentProvenance {
             pack_id: id("fixture-pack"),
             pack_version: "1.0.0".to_owned(),

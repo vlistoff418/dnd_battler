@@ -64,6 +64,17 @@
     }
   ],
   "$defs": {
+    "Ability": {
+      "type": "string",
+      "enum": [
+        "STRENGTH",
+        "DEXTERITY",
+        "CONSTITUTION",
+        "INTELLIGENCE",
+        "WISDOM",
+        "CHARISMA"
+      ]
+    },
     "ActionEconomyState": {
       "type": "object",
       "properties": {
@@ -183,6 +194,50 @@
         "normal",
         "advantage",
         "disadvantage"
+      ]
+    },
+    "AppliedDamage": {
+      "type": "object",
+      "properties": {
+        "damageType": {
+          "$ref": "#/$defs/DamageType"
+        },
+        "defense": {
+          "$ref": "#/$defs/AppliedDefense"
+        },
+        "finalAmount": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "rawAmount": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "damageType",
+        "rawAmount",
+        "defense",
+        "finalAmount"
+      ]
+    },
+    "AppliedDefense": {
+      "type": "string",
+      "enum": [
+        "none",
+        "resistance",
+        "vulnerability",
+        "immunity"
+      ]
+    },
+    "AttackOutcome": {
+      "type": "string",
+      "enum": [
+        "hit",
+        "criticalHit",
+        "miss"
       ]
     },
     "CausationId": {
@@ -370,6 +425,23 @@
           "properties": {
             "kind": {
               "type": "string",
+              "const": "roll"
+            },
+            "request": {
+              "$ref": "#/$defs/RollRequestId"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "request"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
               "const": "integer"
             },
             "value": {
@@ -389,6 +461,24 @@
       "type": "string",
       "maxLength": 128,
       "minLength": 1
+    },
+    "DamageType": {
+      "type": "string",
+      "enum": [
+        "acid",
+        "bludgeoning",
+        "cold",
+        "fire",
+        "force",
+        "lightning",
+        "necrotic",
+        "piercing",
+        "poison",
+        "psychic",
+        "radiant",
+        "slashing",
+        "thunder"
+      ]
     },
     "DeathSaveCounters": {
       "type": "object",
@@ -812,6 +902,227 @@
             "kind",
             "participant",
             "addedFeet"
+          ]
+        },
+        {
+          "description": "Attack declared and its costs (action, ammunition) committed.",
+          "type": "object",
+          "properties": {
+            "abilityChoice": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Ability"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "advantageSources": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "ammunition": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ResourceId"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "attack": {
+              "$ref": "#/$defs/ActionId"
+            },
+            "attacker": {
+              "$ref": "#/$defs/ParticipantId"
+            },
+            "bonus": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "disadvantageSources": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "kind": {
+              "type": "string",
+              "const": "attackDeclared"
+            },
+            "mode": {
+              "$ref": "#/$defs/AdvantageMode"
+            },
+            "target": {
+              "$ref": "#/$defs/ParticipantId"
+            },
+            "targetAc": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "thrown": {
+              "type": "boolean"
+            },
+            "twoHanded": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "attacker",
+            "attack",
+            "target",
+            "mode",
+            "advantageSources",
+            "disadvantageSources",
+            "twoHanded",
+            "thrown",
+            "bonus",
+            "targetAc"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "attack": {
+              "$ref": "#/$defs/ActionId"
+            },
+            "attackRoll": {
+              "$ref": "#/$defs/RollRequestId"
+            },
+            "attacker": {
+              "$ref": "#/$defs/ParticipantId"
+            },
+            "critical": {
+              "type": "boolean"
+            },
+            "kind": {
+              "type": "string",
+              "const": "attackHit"
+            },
+            "target": {
+              "$ref": "#/$defs/ParticipantId"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "attacker",
+            "attack",
+            "target",
+            "critical",
+            "attackRoll"
+          ]
+        },
+        {
+          "description": "Typed damage after defenses, applied to temporary then current HP.",
+          "type": "object",
+          "properties": {
+            "attack": {
+              "$ref": "#/$defs/ActionId"
+            },
+            "attackRoll": {
+              "$ref": "#/$defs/RollRequestId"
+            },
+            "components": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/AppliedDamage"
+              }
+            },
+            "critical": {
+              "type": "boolean"
+            },
+            "damageRoll": {
+              "$ref": "#/$defs/RollRequestId"
+            },
+            "hitPointsLost": {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "kind": {
+              "type": "string",
+              "const": "damageApplied"
+            },
+            "lifeState": {
+              "$ref": "#/$defs/LifeState"
+            },
+            "resultingCurrent": {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "resultingTemporary": {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "target": {
+              "$ref": "#/$defs/ParticipantId"
+            },
+            "temporaryAbsorbed": {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "twoHanded": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "target",
+            "attack",
+            "attackRoll",
+            "damageRoll",
+            "critical",
+            "twoHanded",
+            "components",
+            "temporaryAbsorbed",
+            "hitPointsLost",
+            "resultingTemporary",
+            "resultingCurrent",
+            "lifeState"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "attack": {
+              "$ref": "#/$defs/ActionId"
+            },
+            "attackRoll": {
+              "$ref": "#/$defs/RollRequestId"
+            },
+            "attacker": {
+              "$ref": "#/$defs/ParticipantId"
+            },
+            "kind": {
+              "type": "string",
+              "const": "attackResolved"
+            },
+            "outcome": {
+              "$ref": "#/$defs/AttackOutcome"
+            },
+            "target": {
+              "$ref": "#/$defs/ParticipantId"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "attacker",
+            "attack",
+            "target",
+            "attackRoll",
+            "outcome"
           ]
         },
         {
@@ -1682,6 +1993,9 @@
         "INVALID_MAP",
         "MOVEMENT_BLOCKED",
         "INSUFFICIENT_MOVEMENT",
+        "INVALID_TARGET",
+        "OUT_OF_RANGE",
+        "INVALID_ATTACK",
         "REQUIRES_RULING",
         "STATE_OVERFLOW"
       ]

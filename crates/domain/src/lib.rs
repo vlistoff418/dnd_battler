@@ -4,12 +4,14 @@
 //! or wall-clock dependency. Rules execution and event reduction live in the
 //! combat engine; this crate owns identifiers, data contracts, and invariants.
 
+mod attack;
 mod creature;
 mod error;
 mod id;
 mod map;
 mod value;
 
+pub use attack::*;
 pub use creature::*;
 pub use error::DomainError;
 pub use id::*;

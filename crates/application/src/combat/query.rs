@@ -31,6 +31,7 @@ pub enum ActionCommandKind {
     SubmitRoll,
     Move,
     Dash,
+    Attack,
     EndTurn,
     SpendReaction,
     Pause,
@@ -330,6 +331,22 @@ pub(crate) fn legal_actions(state: &EncounterState, query: &ActionQuery) -> Acti
                                 },
                             );
                             actions.push(dash);
+                            let has_action = query.actor.as_ref().is_some_and(|actor| {
+                                state.participant(actor).is_some_and(|participant| {
+                                    participant.economy.actions_remaining > 0
+                                })
+                            });
+                            let mut attack = ActionOption::new(
+                                ActionCommandKind::Attack,
+                                if has_action {
+                                    ActionAvailability::RequiresSelection
+                                } else {
+                                    ActionAvailability::Unavailable
+                                },
+                            );
+                            attack.selection.requires_target = true;
+                            attack.selection.requires_definition = true;
+                            actions.push(attack);
                             actions.push(ActionOption::new(
                                 ActionCommandKind::EndTurn,
                                 ActionAvailability::Available,
@@ -427,4 +444,60 @@ pub(crate) fn unsupported_targets(state: &EncounterState) -> TargetOptions {
         reason_codes: vec![QueryReasonCode::UnsupportedRule],
         targets: Vec::new(),
     }
+}
+
+/// Real target list for an automated weapon attack profile (ATK-01/AT-31):
+/// every other living participant whose footprint distance is verifiably
+/// within the attack's maximum range. `None` when the action is not an
+/// automated weapon attack, so callers can fall back to a ruling. Thrown
+/// weapons use the greater of reach and long range for this listing.
+pub(crate) fn weapon_targets(
+    state: &EncounterState,
+    actor: &ParticipantId,
+    action: &ActionId,
+) -> Option<TargetOptions> {
+    let attacker = state.participant(actor)?;
+    let profile = state
+        .definition(attacker)?
+        .attacks
+        .iter()
+        .find(|attack| &attack.id == action)?;
+    if profile.support != encounter_forge_domain::SupportStatus::Automated {
+        return None;
+    }
+    let max_range = if profile.kind == encounter_forge_domain::AttackKind::RangedWeapon {
+        profile.long_range_feet?
+    } else {
+        profile
+            .long_range_feet
+            .map_or(profile.reach_feet, |long| long.max(profile.reach_feet))
+    };
+    let options = |status, reason_codes, targets| TargetOptions {
+        revision: state.revision(),
+        status,
+        reason_codes,
+        targets,
+    };
+    if attacker.position.is_none() {
+        return Some(options(
+            ActionAvailability::RequiresRuling,
+            vec![QueryReasonCode::RequiresRuling],
+            Vec::new(),
+        ));
+    }
+    let targets = state
+        .participants()
+        .values()
+        .filter(|participant| {
+            participant.id != attacker.id
+                && participant.life_state == encounter_forge_domain::LifeState::Alive
+                && participant.position.is_some()
+        })
+        .filter(|participant| {
+            encounter_forge_combat_engine::attack::distance_between(state, attacker, participant)
+                .is_some_and(|distance| distance <= max_range)
+        })
+        .map(|participant| participant.id.clone())
+        .collect();
+    Some(options(ActionAvailability::Available, Vec::new(), targets))
 }

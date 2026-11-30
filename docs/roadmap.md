@@ -6,7 +6,7 @@ Status vocabulary: `NOT_STARTED`, `IN_PROGRESS`, `DONE`, `BLOCKED`, `ACCEPTED_WI
 
 ## Current state
 
-**S0-001 — ACCEPTED_WITH_LIMITATIONS** (operator-approved revised acceptance, 2026-11-29; published commit `f32d00b`). ADR-001 accepted. **S1-001 — DONE**; **S1-002 — DONE** (headless dice/initiative/turns, 2026-11-29). **S2-001 — DONE** (headless map/movement, 2026-11-30). **Next: S2-002.** Ordinary combat actions, attack/damage automation, durable combat journal and all UI are not implemented; all 40 original acceptance scenarios remain NOT_VERIFIED.
+**S0-001 — ACCEPTED_WITH_LIMITATIONS** (operator-approved revised acceptance, 2026-11-29; published commit `f32d00b`). ADR-001 accepted. **S1-001 — DONE**; **S1-002 — DONE** (headless dice/initiative/turns, 2026-11-29). **S2-001 — DONE** (headless map/movement, 2026-11-30). **S2-002 — DONE** (headless weapon attacks and typed damage, 2026-11-30). **Next: S2-003.** Attack sequences, durable combat journal and all UI are not implemented; all 40 original acceptance scenarios remain NOT_VERIFIED.
 
 S0 operator-provided evidence: workspace/headless Rust 21/21, frontend 7/7, native IPC 10/10, drift 12/12, frozen lockfile, typecheck/lint/fmt/Clippy/build and native Release succeeded. SQLite 7/7, version 3.54.1, WAL/FULL/FK and timeout 5000 ms verified on reopen, real deferred-FK COMMIT error 787 and rollback/no false ACK verified. Native Windows 11 Pro x64 build 26300, Ryzen 5 7500F, 31.61 GB RAM, RTX 4060 Ti driver 32.0.16.1088; WebView2 158.0.4370.33 path-derived inventory. WebGL 2 via ANGLE/D3D11, max texture 16384, DPR 1, 100×100/100 tokens, resize/remount and save/close/relaunch/load reported; keyboard operation reported. Release CSP `REJECTED_BY_CSP`; navigation/new-window denial tested in Dev. Final reported executable SHA-256 `3C97A16E1377EB43DE34A5DB9891C6877A9F99680E149941D36D4079A802FA17`.
 
@@ -62,13 +62,15 @@ Implement grid/calibration, A*/Dijkstra, terrain, footprint, movement legality, 
 
 ### S2-002 — Profile, weapon attack and basic damage
 
-**NOT_STARTED** · Depends on: S1-002, S2-001
+**DONE** · Depends on: S1-002, S2-001
 
 Implement P0 combat profiles, independent instances, weapon attack resolution and typed damage/basic HP. Defer advanced states/attack sequences to S3.
 
 - Spec: 5.1–5.5, 7, 8.1, 8.4; requirements: DATA-01, DATA-02, DATA-03, ATK-01, DMG-01.
 - Acceptance links: AT-02, AT-06, AT-08.
 - Task checks: Headless weapon attack round with explicit rolls and typed damage; independent participant state.
+- Evidence (2026-11-30): domain `AttackProfile`/`DamageComponent`/`WeaponProperty` with validation (`crates/domain/src/attack.rs`), `attacks` on `CreatureDefinition`; engine `attack` module shared by planner/reducer (derived-or-fixed bonus with finesse choice, footprint range checks with long-range disadvantage, declared advantage/disadvantage cancellation, ammunition spend, per-component typed damage with immunity/resistance/vulnerability and temp-HP-first application, 0 HP → `Dying`). Command `Attack` opens typed `weapon-attack` roll continuations; events `AttackDeclared`/`AttackHit`/`DamageApplied`/`AttackResolved` are fully revalidated by the reducer from the recorded rolls; damage computability is pre-checked at declaration so a hit cannot wedge the pending window. Read ports: real `valid_targets` for automated weapon attacks and an `Attack` action option. Seven new `combat_attacks.rs` tests cover a full hit round with replay/hash determinism (AT-30 headless part), AT-02 instance independence, AT-06 cancellation and natural 1/20 vs saves, AT-08 two-type resistance + temp HP, crit dice doubling, ammunition spend and rejection-without-mutation. Full verification: fmt, Clippy `--all-targets -D warnings`, 81 workspace tests, S0 drift (12 files), combat drift (18 files). Rule records: `docs/rules/atk-01-weapon-attacks.md`, `docs/rules/dmg-01-damage.md` (sources re-verified 2026-11-30 against the SRD 5.1-derived mirror; dndbeyond timed out).
+- Remaining: attack sequences/Extra Attack/Multiattack/off-hand (ATK-02/03) are S3-001; ranged disadvantage within 5 ft of a hostile creature, conditional defenses, non-numeric AC bases and ManualTotal damage are explicit rulings (recorded in the rule records); instant death, death saves, damage at 0 HP and the knock-out choice are S3-003; concentration checks are S4-003. AT-02/AT-06/AT-08 keep NOT_VERIFIED status: only focused headless evidence exists, their complete original scenarios include UI.
 
 ### S2-003 — Vertical UI and basic persistence
 

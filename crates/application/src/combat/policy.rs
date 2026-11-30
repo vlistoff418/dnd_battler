@@ -134,6 +134,7 @@ pub fn required_permission(command: &CombatCommand) -> Permission {
         | CombatCommand::SubmitRoll { .. }
         | CombatCommand::Move { .. }
         | CombatCommand::Dash {}
+        | CombatCommand::Attack { .. }
         | CombatCommand::EndTurn {}
         | CombatCommand::SpendReaction { .. } => Permission::ControlParticipant,
         CombatCommand::ApplyRuling { .. } => Permission::ApplyRuling,

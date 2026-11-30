@@ -44,6 +44,7 @@
         "submitRoll",
         "move",
         "dash",
+        "attack",
         "endTurn",
         "spendReaction",
         "pause",

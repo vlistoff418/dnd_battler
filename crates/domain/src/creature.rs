@@ -513,6 +513,8 @@ pub struct CreatureDefinition {
     pub defenses: DefenseProfile,
     pub features: Vec<FeatureRef>,
     pub actions: Vec<ActionRef>,
+    /// Ordinary weapon attacks available to this creature (ATK-01).
+    pub attacks: Vec<crate::AttackProfile>,
     pub spellcasting: Vec<SpellcastingProfile>,
     pub resources: Vec<ResourceDefinition>,
     pub origin: ContentProvenance,
@@ -548,6 +550,13 @@ impl CreatureDefinition {
                     "spellcasting references an unknown resource",
                 ));
             }
+        }
+        let mut attack_ids = BTreeSet::new();
+        for attack in &self.attacks {
+            if !attack_ids.insert(&attack.id) {
+                return Err(DomainError::InvalidDefinition("duplicate attack ID"));
+            }
+            attack.validate(&resource_ids)?;
         }
         Ok(())
     }
@@ -680,6 +689,24 @@ impl HitPointState {
         }
         self.maximum_modifier = value;
         Ok(())
+    }
+
+    /// Sets temporary HP. They never stack: the caller (operator or effect)
+    /// chooses to keep the old amount or replace it (spec §8.4 step 3).
+    pub fn set_temporary(&mut self, value: u32) {
+        self.temporary = value;
+    }
+
+    /// One damage packet: temporary HP absorb first, the remainder reduces
+    /// current HP (DMG-01, spec §8.4 step 3). Returns (temporary absorbed,
+    /// hit points lost).
+    pub fn take_damage(&mut self, amount: u32) -> (u32, u32) {
+        let absorbed = self.temporary.min(amount);
+        let rest = amount - absorbed;
+        let lost = self.current.min(rest);
+        self.temporary -= absorbed;
+        self.current -= lost;
+        (absorbed, lost)
     }
 
     pub fn validate(&self) -> Result<(), DomainError> {

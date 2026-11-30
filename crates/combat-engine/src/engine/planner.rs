@@ -2,8 +2,8 @@ use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 
 use encounter_forge_domain::{
-    CheckModifierModel, DomainError, GridPosition, HandlerVersion, LocalizedText, ProficiencyLevel,
-    RuleId,
+    ActionId, CheckModifierModel, DomainError, GridPosition, HandlerVersion, LocalizedText,
+    ProficiencyLevel, RuleId,
 };
 
 use super::*;
@@ -33,6 +33,27 @@ pub(super) fn plan(
         CombatCommand::SubmitRoll { submission } => submit_roll(current, command, submission, dice),
         CombatCommand::Move { path, mode } => move_participant(current, command, path, *mode),
         CombatCommand::Dash {} => dash(current, command),
+        CombatCommand::Attack {
+            attack,
+            target,
+            ability_choice,
+            two_handed,
+            thrown,
+            advantage_sources,
+            disadvantage_sources,
+        } => attack_command(
+            current,
+            command,
+            attack::AttackInput {
+                attack: attack.clone(),
+                target: target.clone(),
+                ability_choice: *ability_choice,
+                two_handed: *two_handed,
+                thrown: *thrown,
+                advantage_sources: advantage_sources.clone(),
+                disadvantage_sources: disadvantage_sources.clone(),
+            },
+        ),
         CombatCommand::EndTurn {} => end_turn(current, command),
         CombatCommand::SpendReaction { participant } => {
             spend_reaction(current, command, participant)
@@ -236,6 +257,440 @@ fn dash(
         participant: actor.clone(),
         added_feet,
     }])
+}
+
+fn attack_command(
+    current: &EncounterState,
+    command: &CommandEnvelope,
+    input: attack::AttackInput,
+) -> Result<Vec<EventPayload>, CommandRejection> {
+    if !matches!(
+        current.phase,
+        ScenePhase::Active {
+            resolution: ResolutionState::AwaitCommand
+        }
+    ) {
+        return Err(rej(
+            RejectionCode::InvalidPhase,
+            "attacks require an active turn without pending windows",
+        ));
+    }
+    let turn = current
+        .active_turn
+        .clone()
+        .ok_or_else(|| rej(RejectionCode::InvalidPhase, "no active turn"))?;
+    let actor = command
+        .actor
+        .as_ref()
+        .ok_or_else(|| rej(RejectionCode::UnknownActor, "attack requires an actor"))?;
+    if *actor != turn.participant {
+        return Err(rej(
+            RejectionCode::NotYourTurn,
+            "only the active participant can attack",
+        ));
+    }
+    for sources in [&input.advantage_sources, &input.disadvantage_sources] {
+        if sources.len() > attack::MAX_ADVANTAGE_SOURCES
+            || sources.iter().any(|source| {
+                source.is_empty() || source.chars().count() > attack::MAX_SOURCE_LABEL_LEN
+            })
+        {
+            return Err(rej(
+                RejectionCode::InvalidAttack,
+                "advantage sources must be 1 to 64 characters, at most 8 per side",
+            ));
+        }
+    }
+    let legality = attack::check_attack(current, actor, &input).map_err(attack_rejection)?;
+    // Damage computability is checked at declaration so a hit can never
+    // wedge the pending window on an unresolvable damage request.
+    for critical in [false, true] {
+        let (groups, _) = attack::damage_groups(&legality.profile, input.two_handed, critical)
+            .map_err(attack_rejection)?;
+        if groups.iter().any(|group| group.count > 64) {
+            return Err(rej(
+                RejectionCode::RequiresRuling,
+                "damage dice pools above 64 need a ruling",
+            ));
+        }
+    }
+    let d20_count = if legality.mode == crate::AdvantageMode::Normal {
+        1
+    } else {
+        2
+    };
+    let request = RollRequest {
+        id: stable_id("roll", command, current.last_sequence)?,
+        context_id: stable_context_id(command, current.last_sequence)?,
+        participant_id: actor.clone(),
+        subjects: vec![actor.clone()],
+        kind: RollKind::Attack,
+        groups: vec![DiceGroup {
+            sides: 20,
+            count: d20_count,
+            label: Some("attack".to_owned()),
+        }],
+        modifiers: vec![RollModifier {
+            value: legality.bonus,
+            source: Some(rule_id("atk-01-weapon-attacks")?),
+            label: "Attack bonus".to_owned(),
+        }],
+        advantage: legality.mode,
+        requires_natural_face: true,
+        target_number: Some(legality.target_ac),
+    };
+    request
+        .validate()
+        .map_err(|_| rej(RejectionCode::InvalidRoll, "invalid attack roll request"))?;
+    let pending = attack_roll_pending(
+        current,
+        request,
+        "await-attack-roll",
+        vec![
+            crate::ContinuationOperand::Action {
+                action: input.attack.clone(),
+            },
+            crate::ContinuationOperand::Participant {
+                participant: input.target.clone(),
+            },
+            crate::ContinuationOperand::Integer {
+                value: i32::from(input.thrown),
+            },
+            crate::ContinuationOperand::Integer {
+                value: i32::from(input.two_handed),
+            },
+        ],
+        LocalizedText::bilingual("Roll the attack", "Бросьте атаку"),
+    )?;
+    Ok(vec![
+        EventPayload::AttackDeclared {
+            attacker: actor.clone(),
+            attack: input.attack,
+            target: input.target,
+            mode: legality.mode,
+            advantage_sources: input.advantage_sources,
+            disadvantage_sources: input.disadvantage_sources,
+            ability_choice: input.ability_choice,
+            two_handed: input.two_handed,
+            thrown: input.thrown,
+            bonus: legality.bonus,
+            target_ac: legality.target_ac,
+            ammunition: legality.ammunition,
+        },
+        EventPayload::RollRequested { pending },
+    ])
+}
+
+fn attack_roll_pending(
+    current: &EncounterState,
+    request: RollRequest,
+    phase: &str,
+    operands: Vec<crate::ContinuationOperand>,
+    prompt: LocalizedText,
+) -> Result<PendingResolution, CommandRejection> {
+    Ok(PendingResolution {
+        id: PendingResolutionId::Roll {
+            request: request.id.clone(),
+        },
+        actor: request.participant_id.clone(),
+        active_turn: current.game_time.turn.clone(),
+        handler: encounter_forge_domain::RuleHandlerRef {
+            id: handler_id("weapon-attack")?,
+            version: HandlerVersion::ONE,
+        },
+        phase: handler_phase(phase)?,
+        operands,
+        stack: Vec::new(),
+        roll_request: Some(request),
+        decision_kind: None,
+        allow_decline: false,
+        choices: Vec::new(),
+        prompt,
+    })
+}
+
+fn operand_action(pending: &PendingResolution, index: usize) -> Result<ActionId, CommandRejection> {
+    match pending.operands.get(index) {
+        Some(crate::ContinuationOperand::Action { action }) => Ok(action.clone()),
+        _ => Err(rej(
+            RejectionCode::InvalidAttack,
+            "attack continuation is missing its attack",
+        )),
+    }
+}
+
+fn operand_participant(
+    pending: &PendingResolution,
+    index: usize,
+) -> Result<ParticipantId, CommandRejection> {
+    match pending.operands.get(index) {
+        Some(crate::ContinuationOperand::Participant { participant }) => Ok(participant.clone()),
+        _ => Err(rej(
+            RejectionCode::InvalidAttack,
+            "attack continuation is missing its target",
+        )),
+    }
+}
+
+fn operand_flag(pending: &PendingResolution, index: usize) -> Result<bool, CommandRejection> {
+    match pending.operands.get(index) {
+        Some(crate::ContinuationOperand::Integer { value: 0 }) => Ok(false),
+        Some(crate::ContinuationOperand::Integer { value: 1 }) => Ok(true),
+        _ => Err(rej(
+            RejectionCode::InvalidAttack,
+            "attack continuation flag is invalid",
+        )),
+    }
+}
+
+fn attack_roll_resolved(
+    current: &EncounterState,
+    command: &CommandEnvelope,
+    pending: &PendingResolution,
+    roll: RecordedRoll,
+) -> Result<Vec<EventPayload>, CommandRejection> {
+    let attack_id = operand_action(pending, 0)?;
+    let target = operand_participant(pending, 1)?;
+    let two_handed = operand_flag(pending, 3)?;
+    let attacker = roll.request.participant_id.clone();
+    let attack_roll = roll.request.id.clone();
+    if roll.outcome.success != Some(true) {
+        return Ok(vec![
+            EventPayload::RollResolved { roll },
+            EventPayload::AttackResolved {
+                attacker,
+                attack: attack_id,
+                target,
+                attack_roll,
+                outcome: crate::AttackOutcome::Miss,
+            },
+        ]);
+    }
+    let critical = roll.outcome.critical;
+    let profile = current
+        .participants
+        .get(&attacker)
+        .and_then(|participant| current.definition(participant))
+        .and_then(|definition| {
+            definition
+                .attacks
+                .iter()
+                .find(|attack| attack.id == attack_id)
+        })
+        .ok_or_else(|| {
+            rej(
+                RejectionCode::UnknownDefinition,
+                "attack is not defined for the attacker",
+            )
+        })?;
+    let (groups, modifiers) =
+        attack::damage_groups(profile, two_handed, critical).map_err(attack_rejection)?;
+    let request = RollRequest {
+        id: stable_id("roll", command, current.last_sequence)?,
+        context_id: stable_context_id(command, current.last_sequence)?,
+        participant_id: attacker.clone(),
+        subjects: vec![attacker.clone()],
+        kind: RollKind::Damage,
+        groups,
+        modifiers,
+        advantage: crate::AdvantageMode::Normal,
+        requires_natural_face: false,
+        target_number: None,
+    };
+    request
+        .validate()
+        .map_err(|_| rej(RejectionCode::InvalidRoll, "invalid damage roll request"))?;
+    let pending = attack_roll_pending(
+        current,
+        request,
+        "await-damage-roll",
+        vec![
+            crate::ContinuationOperand::Action {
+                action: attack_id.clone(),
+            },
+            crate::ContinuationOperand::Participant {
+                participant: target.clone(),
+            },
+            crate::ContinuationOperand::Integer {
+                value: i32::from(two_handed),
+            },
+            crate::ContinuationOperand::Integer {
+                value: i32::from(critical),
+            },
+            crate::ContinuationOperand::Roll {
+                request: attack_roll.clone(),
+            },
+        ],
+        LocalizedText::bilingual("Roll damage", "Бросьте урон"),
+    )?;
+    Ok(vec![
+        EventPayload::RollResolved { roll },
+        EventPayload::AttackHit {
+            attacker,
+            attack: attack_id,
+            target,
+            critical,
+            attack_roll,
+        },
+        EventPayload::RollRequested { pending },
+    ])
+}
+
+fn damage_roll_resolved(
+    current: &EncounterState,
+    pending: &PendingResolution,
+    roll: RecordedRoll,
+) -> Result<Vec<EventPayload>, CommandRejection> {
+    let attack_id = operand_action(pending, 0)?;
+    let target = operand_participant(pending, 1)?;
+    let two_handed = operand_flag(pending, 2)?;
+    let critical = operand_flag(pending, 3)?;
+    let attack_roll = match pending.operands.get(4) {
+        Some(crate::ContinuationOperand::Roll { request }) => request.clone(),
+        _ => {
+            return Err(rej(
+                RejectionCode::InvalidAttack,
+                "damage continuation is missing its attack roll",
+            ));
+        }
+    };
+    let attacker = roll.request.participant_id.clone();
+    let profile = current
+        .participants
+        .get(&attacker)
+        .and_then(|participant| current.definition(participant))
+        .and_then(|definition| {
+            definition
+                .attacks
+                .iter()
+                .find(|attack| attack.id == attack_id)
+        })
+        .ok_or_else(|| {
+            rej(
+                RejectionCode::UnknownDefinition,
+                "attack is not defined for the attacker",
+            )
+        })?;
+    let target_definition = current
+        .participants
+        .get(&target)
+        .and_then(|participant| current.definition(participant))
+        .ok_or_else(|| {
+            rej(
+                RejectionCode::UnknownDefinition,
+                "target definition is missing",
+            )
+        })?;
+    let (components, total) =
+        attack::compute_application(profile, target_definition, &roll, two_handed, critical)
+            .map_err(|_| {
+                rej(
+                    RejectionCode::InvalidRoll,
+                    "typed damage requires rolled faces matching the attack",
+                )
+            })?;
+    let target_state = current
+        .participants
+        .get(&target)
+        .ok_or_else(|| rej(RejectionCode::InvalidTarget, "damage target missing"))?;
+    let (temporary_absorbed, hit_points_lost, resulting_temporary, resulting_current, life_state) =
+        attack::apply_to_hit_points(target_state, total);
+    let outcome = if critical {
+        crate::AttackOutcome::CriticalHit
+    } else {
+        crate::AttackOutcome::Hit
+    };
+    let damage_roll = roll.request.id.clone();
+    Ok(vec![
+        EventPayload::RollResolved { roll },
+        EventPayload::DamageApplied {
+            target: target.clone(),
+            attack: attack_id.clone(),
+            attack_roll: attack_roll.clone(),
+            damage_roll,
+            critical,
+            two_handed,
+            components,
+            temporary_absorbed,
+            hit_points_lost,
+            resulting_temporary,
+            resulting_current,
+            life_state,
+        },
+        EventPayload::AttackResolved {
+            attacker,
+            attack: attack_id,
+            target,
+            attack_roll,
+            outcome,
+        },
+    ])
+}
+
+fn attack_rejection(error: attack::AttackError) -> CommandRejection {
+    match error {
+        attack::AttackError::UnknownParticipant => {
+            rej(RejectionCode::UnknownActor, "unknown attack participant")
+        }
+        attack::AttackError::UnknownAttack => rej(
+            RejectionCode::InvalidAttack,
+            "attack is not defined for the attacker",
+        ),
+        attack::AttackError::MissingDefinition => rej(
+            RejectionCode::UnknownDefinition,
+            "missing attack definition",
+        ),
+        attack::AttackError::MissingPosition => rej(
+            RejectionCode::RequiresRuling,
+            "attack range cannot be verified without positions",
+        ),
+        attack::AttackError::AttackerDown => rej(
+            RejectionCode::InvalidTarget,
+            "the attacker is not conscious",
+        ),
+        attack::AttackError::TargetDown => rej(
+            RejectionCode::InvalidTarget,
+            "the target is not a valid living target",
+        ),
+        attack::AttackError::SelfTarget => rej(
+            RejectionCode::InvalidTarget,
+            "an attack cannot target its attacker",
+        ),
+        attack::AttackError::OutOfRange => rej(
+            RejectionCode::OutOfRange,
+            "the target is outside the attack range",
+        ),
+        attack::AttackError::NoAction => rej(
+            RejectionCode::InsufficientResource,
+            "attack requires an available action",
+        ),
+        attack::AttackError::NoAmmunition => {
+            rej(RejectionCode::InsufficientResource, "no ammunition remains")
+        }
+        attack::AttackError::ConditionalDefense => rej(
+            RejectionCode::RequiresRuling,
+            "conditional defenses or armor class modifiers need a ruling",
+        ),
+        attack::AttackError::UnsupportedArmorClass => rej(
+            RejectionCode::RequiresRuling,
+            "this armor class formula needs a ruling",
+        ),
+        attack::AttackError::ProficiencyRequiresRuling => rej(
+            RejectionCode::RequiresRuling,
+            "challenge-rating proficiency bonus requires a ruling",
+        ),
+        attack::AttackError::InvalidOption => rej(
+            RejectionCode::InvalidAttack,
+            "attack option requires the matching weapon property",
+        ),
+        attack::AttackError::MixedDiceComponent => rej(
+            RejectionCode::RequiresRuling,
+            "damage components with mixed dice need a ruling",
+        ),
+        attack::AttackError::Overflow => {
+            rej(RejectionCode::StateOverflow, "attack arithmetic overflow")
+        }
+    }
 }
 
 fn placement_rejection(error: movement::PlacementError) -> CommandRejection {
@@ -562,7 +1017,14 @@ fn submit_roll(
         )
     })?;
     let roll = resolve_roll(roll_request, submission, dice).map_err(roll_error)?;
-    Ok(vec![EventPayload::RollResolved { roll }])
+    let pending = pending.clone();
+    match (pending.handler.id.as_str(), pending.phase.as_str()) {
+        ("weapon-attack", "await-attack-roll") => {
+            attack_roll_resolved(current, command, &pending, roll)
+        }
+        ("weapon-attack", "await-damage-roll") => damage_roll_resolved(current, &pending, roll),
+        _ => Ok(vec![EventPayload::RollResolved { roll }]),
+    }
 }
 
 fn start_encounter(

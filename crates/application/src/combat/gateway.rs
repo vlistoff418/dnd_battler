@@ -9,7 +9,7 @@ use sha2::{Digest, Sha256};
 
 use super::dice_policy::RollPolicy;
 use super::policy::required_permission;
-use super::query::{legal_actions, movement_options, unsupported_targets};
+use super::query::{legal_actions, movement_options, unsupported_targets, weapon_targets};
 use super::{
     ActionAvailability, ActionCommandKind, ActionOptions, ActionQuery, CombatCommandPort,
     CombatReadPort, CombatRepository, CommandReceipt, CommitBatch, ControllerPolicy, CoverEstimate,
@@ -151,6 +151,7 @@ where
             | ActionCommandKind::SubmitRoll
             | ActionCommandKind::Move
             | ActionCommandKind::Dash
+            | ActionCommandKind::Attack
             | ActionCommandKind::EndTurn
             | ActionCommandKind::SpendReaction => Permission::ControlParticipant,
             ActionCommandKind::ApplyRuling => Permission::ApplyRuling,
@@ -504,6 +505,7 @@ where
         if record.state.participant(&query.actor).is_none() {
             return Err(QueryError::UnknownActor);
         }
-        Ok(unsupported_targets(&record.state))
+        Ok(weapon_targets(&record.state, &query.actor, &query.action)
+            .unwrap_or_else(|| unsupported_targets(&record.state)))
     }
 }

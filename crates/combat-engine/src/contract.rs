@@ -95,6 +95,17 @@ pub enum CombatCommand {
     },
     /// Dash action: spend the action, gain movement equal to the walk speed.
     Dash {},
+    /// Attack action: one ordinary weapon attack against a target (ATK-01).
+    /// Advantage/disadvantage sources are declared, never stacked into 3d20.
+    Attack {
+        attack: ActionId,
+        target: ParticipantId,
+        ability_choice: Option<encounter_forge_domain::Ability>,
+        two_handed: bool,
+        thrown: bool,
+        advantage_sources: Vec<String>,
+        disadvantage_sources: Vec<String>,
+    },
     EndTurn {},
     SpendReaction {
         participant: ParticipantId,
@@ -251,6 +262,50 @@ pub enum EventPayload {
         participant: ParticipantId,
         added_feet: u32,
     },
+    /// Attack declared and its costs (action, ammunition) committed.
+    AttackDeclared {
+        attacker: ParticipantId,
+        attack: ActionId,
+        target: ParticipantId,
+        mode: crate::AdvantageMode,
+        advantage_sources: Vec<String>,
+        disadvantage_sources: Vec<String>,
+        ability_choice: Option<encounter_forge_domain::Ability>,
+        two_handed: bool,
+        thrown: bool,
+        bonus: i32,
+        target_ac: i32,
+        ammunition: Option<ResourceId>,
+    },
+    AttackHit {
+        attacker: ParticipantId,
+        attack: ActionId,
+        target: ParticipantId,
+        critical: bool,
+        attack_roll: RollRequestId,
+    },
+    /// Typed damage after defenses, applied to temporary then current HP.
+    DamageApplied {
+        target: ParticipantId,
+        attack: ActionId,
+        attack_roll: RollRequestId,
+        damage_roll: RollRequestId,
+        critical: bool,
+        two_handed: bool,
+        components: Vec<AppliedDamage>,
+        temporary_absorbed: u32,
+        hit_points_lost: u32,
+        resulting_temporary: u32,
+        resulting_current: u32,
+        life_state: encounter_forge_domain::LifeState,
+    },
+    AttackResolved {
+        attacker: ParticipantId,
+        attack: ActionId,
+        target: ParticipantId,
+        attack_roll: RollRequestId,
+        outcome: AttackOutcome,
+    },
     ScenePhaseChanged {
         from: ScenePhase,
         to: ScenePhase,
@@ -334,6 +389,32 @@ pub enum ScenePhase {
     Finished,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum AppliedDefense {
+    None,
+    Resistance,
+    Vulnerability,
+    Immunity,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AppliedDamage {
+    pub damage_type: encounter_forge_domain::DamageType,
+    pub raw_amount: i32,
+    pub defense: AppliedDefense,
+    pub final_amount: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum AttackOutcome {
+    Hit,
+    CriticalHit,
+    Miss,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ResourceCost {
@@ -386,6 +467,7 @@ pub enum ContinuationOperand {
     Action { action: ActionId },
     Resource { resource: ResourceId },
     Position { position: GridPosition },
+    Roll { request: RollRequestId },
     Integer { value: i32 },
 }
 
@@ -542,6 +624,9 @@ pub enum RejectionCode {
     InvalidMap,
     MovementBlocked,
     InsufficientMovement,
+    InvalidTarget,
+    OutOfRange,
+    InvalidAttack,
     RequiresRuling,
     StateOverflow,
 }

@@ -10,6 +10,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+pub mod attack;
 pub mod movement;
 mod planner;
 use planner::plan;
@@ -458,6 +459,10 @@ fn event_target(event: &EventPayload) -> Option<ParticipantId> {
         EventPayload::ParticipantPlaced { participant, .. }
         | EventPayload::MovementCompleted { participant, .. }
         | EventPayload::Dashed { participant, .. } => Some(participant.clone()),
+        EventPayload::AttackDeclared { target, .. }
+        | EventPayload::AttackHit { target, .. }
+        | EventPayload::AttackResolved { target, .. }
+        | EventPayload::DamageApplied { target, .. } => Some(target.clone()),
         EventPayload::DecisionOpened { pending } | EventPayload::RollRequested { pending } => {
             Some(pending.actor.clone())
         }
@@ -656,6 +661,260 @@ pub fn reduce(state: &mut EncounterState, event: CombatEvent) -> Result<(), Stat
                 .movement_feet_remaining
                 .checked_add(*added_feet)
                 .ok_or(StateError::Invalid("movement budget overflow"))?;
+        }
+        EventPayload::AttackDeclared {
+            attacker,
+            attack: attack_id,
+            target,
+            mode,
+            advantage_sources,
+            disadvantage_sources,
+            ability_choice,
+            two_handed,
+            thrown,
+            bonus,
+            target_ac,
+            ammunition,
+        } => {
+            if !matches!(
+                candidate.phase,
+                ScenePhase::Active {
+                    resolution: ResolutionState::AwaitCommand
+                }
+            ) {
+                return Err(StateError::Invalid(
+                    "attack requires an active turn without pending windows",
+                ));
+            }
+            let turn = candidate
+                .active_turn
+                .clone()
+                .ok_or(StateError::Invalid("attack without an active turn"))?;
+            if &turn.participant != attacker || event.metadata.actor.as_ref() != Some(attacker) {
+                return Err(StateError::Invalid("attack actor mismatch"));
+            }
+            let input = attack::AttackInput {
+                attack: attack_id.clone(),
+                target: target.clone(),
+                ability_choice: *ability_choice,
+                two_handed: *two_handed,
+                thrown: *thrown,
+                advantage_sources: advantage_sources.clone(),
+                disadvantage_sources: disadvantage_sources.clone(),
+            };
+            let legality = attack::check_attack(&candidate, attacker, &input)
+                .map_err(|_| StateError::Invalid("attack declaration failed revalidation"))?;
+            if legality.mode != *mode
+                || legality.bonus != *bonus
+                || legality.target_ac != *target_ac
+                || legality.ammunition != *ammunition
+            {
+                return Err(StateError::Invalid("attack declaration mismatch"));
+            }
+            let attacker_state = candidate
+                .participants
+                .get_mut(attacker)
+                .ok_or(StateError::Invalid("attacker missing"))?;
+            attacker_state.economy.actions_remaining -= 1;
+            if let Some(resource) = ammunition {
+                attacker_state
+                    .resources
+                    .get_mut(resource)
+                    .ok_or(StateError::Invalid("ammunition resource missing"))?
+                    .spend(1)
+                    .map_err(|_| StateError::Invalid("ammunition spend failed"))?;
+            }
+        }
+        EventPayload::AttackHit {
+            attacker,
+            attack: attack_id,
+            target,
+            critical,
+            attack_roll,
+        } => {
+            if !matches!(candidate.phase, ScenePhase::Active { .. }) {
+                return Err(StateError::Invalid("attack hit outside an active scene"));
+            }
+            let roll = candidate
+                .roll_results
+                .get(attack_roll)
+                .ok_or(StateError::Invalid("attack roll is not recorded"))?;
+            if roll.request.kind != crate::RollKind::Attack
+                || roll.request.participant_id != *attacker
+            {
+                return Err(StateError::Invalid("attack hit roll mismatch"));
+            }
+            if roll.outcome.success != Some(true) {
+                return Err(StateError::Invalid("attack hit without a successful roll"));
+            }
+            if roll.outcome.critical != *critical {
+                return Err(StateError::Invalid("attack hit critical mismatch"));
+            }
+            if event.metadata.target.as_ref() != Some(target) {
+                return Err(StateError::Invalid("attack hit target mismatch"));
+            }
+            let attacker_state = candidate
+                .participants
+                .get(attacker)
+                .and_then(|participant| candidate.definition(participant))
+                .ok_or(StateError::Invalid("attack definition is missing"))?;
+            if !attacker_state
+                .attacks
+                .iter()
+                .any(|attack| &attack.id == attack_id)
+            {
+                return Err(StateError::Invalid(
+                    "attack is not defined for the attacker",
+                ));
+            }
+            if !candidate.participants.contains_key(target) {
+                return Err(StateError::Invalid("attack target missing"));
+            }
+        }
+        EventPayload::DamageApplied {
+            target,
+            attack: attack_id,
+            attack_roll,
+            damage_roll,
+            critical,
+            two_handed,
+            components,
+            temporary_absorbed,
+            hit_points_lost,
+            resulting_temporary,
+            resulting_current,
+            life_state,
+        } => {
+            if !matches!(candidate.phase, ScenePhase::Active { .. }) {
+                return Err(StateError::Invalid(
+                    "damage applied outside an active scene",
+                ));
+            }
+            if event.metadata.target.as_ref() != Some(target) {
+                return Err(StateError::Invalid("damage target mismatch"));
+            }
+            let attack_roll = candidate
+                .roll_results
+                .get(attack_roll)
+                .ok_or(StateError::Invalid("attack roll is not recorded"))?;
+            let attacker_id = attack_roll.request.participant_id.clone();
+            if event.metadata.actor.as_ref() != Some(&attacker_id) {
+                return Err(StateError::Invalid("damage actor mismatch"));
+            }
+            if attack_roll.request.kind != crate::RollKind::Attack
+                || attack_roll.outcome.critical != *critical
+            {
+                return Err(StateError::Invalid("damage attack roll mismatch"));
+            }
+            let profile = candidate
+                .participants
+                .get(&attacker_id)
+                .and_then(|participant| candidate.definition(participant))
+                .and_then(|definition| {
+                    definition
+                        .attacks
+                        .iter()
+                        .find(|attack| &attack.id == attack_id)
+                })
+                .ok_or(StateError::Invalid(
+                    "attack is not defined for the attacker",
+                ))?;
+            let damage_roll = candidate
+                .roll_results
+                .get(damage_roll)
+                .ok_or(StateError::Invalid("damage roll is not recorded"))?;
+            if damage_roll.request.kind != crate::RollKind::Damage
+                || damage_roll.request.participant_id != attacker_id
+            {
+                return Err(StateError::Invalid("damage roll mismatch"));
+            }
+            let target_definition = candidate
+                .participants
+                .get(target)
+                .and_then(|participant| candidate.definition(participant))
+                .ok_or(StateError::Invalid("target definition is missing"))?;
+            let (expected_components, total) = attack::compute_application(
+                profile,
+                target_definition,
+                damage_roll,
+                *two_handed,
+                *critical,
+            )
+            .map_err(|_| StateError::Invalid("damage revalidation failed"))?;
+            if expected_components != *components {
+                return Err(StateError::Invalid("damage components mismatch"));
+            }
+            let target_state = candidate
+                .participants
+                .get(target)
+                .ok_or(StateError::Invalid("damage target missing"))?;
+            let expected = attack::apply_to_hit_points(target_state, total);
+            if expected
+                != (
+                    *temporary_absorbed,
+                    *hit_points_lost,
+                    *resulting_temporary,
+                    *resulting_current,
+                    *life_state,
+                )
+            {
+                return Err(StateError::Invalid("damage HP outcome mismatch"));
+            }
+            let target_mut = candidate
+                .participants
+                .get_mut(target)
+                .ok_or(StateError::Invalid("damage target missing"))?;
+            target_mut.hp.take_damage(total);
+            target_mut.life_state = *life_state;
+        }
+        EventPayload::AttackResolved {
+            attacker,
+            attack: attack_id,
+            target,
+            attack_roll,
+            outcome,
+        } => {
+            if !matches!(candidate.phase, ScenePhase::Active { .. }) {
+                return Err(StateError::Invalid(
+                    "attack resolution outside an active scene",
+                ));
+            }
+            let roll = candidate
+                .roll_results
+                .get(attack_roll)
+                .ok_or(StateError::Invalid("attack roll is not recorded"))?;
+            if roll.request.participant_id != *attacker {
+                return Err(StateError::Invalid("attack resolution actor mismatch"));
+            }
+            let valid = match outcome {
+                crate::AttackOutcome::Miss => roll.outcome.success == Some(false),
+                crate::AttackOutcome::Hit => {
+                    roll.outcome.success == Some(true) && !roll.outcome.critical
+                }
+                crate::AttackOutcome::CriticalHit => {
+                    roll.outcome.success == Some(true) && roll.outcome.critical
+                }
+            };
+            if !valid {
+                return Err(StateError::Invalid("attack outcome mismatch"));
+            }
+            if event.metadata.target.as_ref() != Some(target) {
+                return Err(StateError::Invalid("attack resolution target mismatch"));
+            }
+            let attacker_state = candidate
+                .participants
+                .get(attacker)
+                .and_then(|participant| candidate.definition(participant))
+                .ok_or(StateError::Invalid("attack definition is missing"))?;
+            if !attacker_state
+                .attacks
+                .iter()
+                .any(|attack| &attack.id == attack_id)
+            {
+                return Err(StateError::Invalid(
+                    "attack is not defined for the attacker",
+                ));
+            }
         }
         EventPayload::ScenePhaseChanged { from, to } => {
             if &candidate.phase != from || !EncounterState::validate_transition(from, to) {
