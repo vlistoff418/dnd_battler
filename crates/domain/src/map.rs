@@ -34,22 +34,33 @@ impl WorldPoint {
     }
 
     pub fn from_cell_center(cell: GridPosition, cell_size_ft: u32) -> Self {
-        let cell_mft = cell_size_ft as i64 * i64::from(MILLI_FEET_PER_FOOT);
+        let cell_mft = i128::from(cell_size_ft) * i128::from(MILLI_FEET_PER_FOOT);
         let half = cell_mft / 2;
         Self {
-            x_mft: clamp_i64_to_i32(i64::from(cell.x) * cell_mft + half),
-            y_mft: clamp_i64_to_i32(i64::from(cell.y) * cell_mft + half),
+            x_mft: clamp_i128_to_i32(i128::from(cell.x) * cell_mft + half),
+            y_mft: clamp_i128_to_i32(i128::from(cell.y) * cell_mft + half),
         }
     }
 
-    /// The grid cell containing this point (floor division).
+    /// The grid cell containing this point (floor division). Zero cell size
+    /// has no containing cell and returns an out-of-map sentinel.
     pub fn cell(self, cell_size_ft: u32) -> GridPosition {
+        if cell_size_ft == 0 {
+            return GridPosition {
+                x: i32::MIN,
+                y: i32::MIN,
+            };
+        }
         let cell_mft = i64::from(cell_size_ft) * i64::from(MILLI_FEET_PER_FOOT);
         GridPosition {
             x: clamp_i64_to_i32(i64::from(self.x_mft).div_euclid(cell_mft)),
             y: clamp_i64_to_i32(i64::from(self.y_mft).div_euclid(cell_mft)),
         }
     }
+}
+
+fn clamp_i128_to_i32(value: i128) -> i32 {
+    value.clamp(i128::from(i32::MIN), i128::from(i32::MAX)) as i32
 }
 
 fn clamp_i64_to_i32(value: i64) -> i32 {
@@ -70,7 +81,8 @@ pub struct GridEdge {
 
 impl GridEdge {
     pub fn between(first: GridPosition, second: GridPosition) -> Result<Self, DomainError> {
-        let manhattan = (first.x - second.x).abs() + (first.y - second.y).abs();
+        let manhattan =
+            u64::from(first.x.abs_diff(second.x)) + u64::from(first.y.abs_diff(second.y));
         if manhattan != 1 {
             return Err(DomainError::InvalidDefinition(
                 "a wall edge must connect orthogonally adjacent cells",

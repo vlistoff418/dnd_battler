@@ -1,6 +1,9 @@
 use std::collections::BTreeSet;
 
-use encounter_forge_domain::{Footprint, GridPosition, MapGrid, ParticipantId, WorldPoint};
+use encounter_forge_domain::{
+    Footprint, GRID_CELL_SIZE_FT_5E, GridPosition, MAX_MAP_CELLS_PER_SIDE, MapGrid, ParticipantId,
+    WorldPoint,
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -118,6 +121,9 @@ impl AreaShape {
     /// Center-in-area test for one world point. All math is exact integer
     /// arithmetic in milli-feet (i128 where products can exceed i64).
     pub fn contains(&self, point: WorldPoint, cell_size_ft: u32) -> bool {
+        if cell_size_ft != GRID_CELL_SIZE_FT_5E || self.validate().is_err() {
+            return false;
+        }
         match self {
             Self::Sphere { origin, radius_ft } => {
                 let dx = i128::from(point.x_mft) - i128::from(origin.x_mft);
@@ -241,6 +247,9 @@ impl AreaShape {
 /// Cells whose center lies inside the shape, restricted to the map
 /// (spec §4.6 center-in-area policy).
 pub fn cells_in_area(shape: &AreaShape, grid: &MapGrid) -> BTreeSet<GridPosition> {
+    if grid.validate().is_err() || shape.validate().is_err() {
+        return BTreeSet::new();
+    }
     let cell_size_ft = grid.cell_size_ft;
     if let AreaShape::Cells { cells } = shape {
         return cells
@@ -287,7 +296,20 @@ pub fn footprints_in_area(
     participants: impl IntoIterator<Item = (ParticipantId, GridPosition, Footprint)>,
 ) -> BTreeSet<ParticipantId> {
     let mut result = BTreeSet::new();
+    if cell_size_ft != GRID_CELL_SIZE_FT_5E || shape.validate().is_err() {
+        return result;
+    }
+    // There is no scene map parameter here, but participant anchors must
+    // fit within the largest supported P0 grid before world conversion.
+    let bounds = MapGrid {
+        cell_size_ft,
+        width_cells: MAX_MAP_CELLS_PER_SIDE,
+        height_cells: MAX_MAP_CELLS_PER_SIDE,
+    };
     for (id, anchor, footprint) in participants {
+        if !bounds.contains_footprint(anchor, footprint.width_cells, footprint.height_cells) {
+            continue;
+        }
         let hit = footprint_cells(anchor, footprint).iter().any(|cell| {
             shape.contains(
                 WorldPoint::from_cell_center(*cell, cell_size_ft),

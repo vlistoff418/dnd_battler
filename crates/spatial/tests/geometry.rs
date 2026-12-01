@@ -612,3 +612,238 @@ fn map_validation_rejects_inconsistent_data() {
     assert!(map(0, 4).validate().is_err());
     assert!(map(4, 4).validate().is_ok());
 }
+
+#[test]
+fn path_apis_reject_invalid_footprints_and_grids() {
+    let test_map = map(64, 64);
+    let empty = Occupancy::default();
+    for (width, height) in [
+        (0, 1),
+        (1, 0),
+        (MAX_FOOTPRINT_CELLS_PER_SIDE + 1, 1),
+        (1, MAX_FOOTPRINT_CELLS_PER_SIDE + 1),
+        (u32::MAX, u32::MAX),
+    ] {
+        let invalid = mover(width, height, SizeCategory::Medium);
+        assert!(validate_step(&test_map, &empty, &invalid, pos(0, 0), pos(1, 0)).is_err());
+        assert!(validate_path(&test_map, &empty, &invalid, pos(0, 0), &[pos(1, 0)]).is_err());
+        assert!(reachable_cells(&test_map, &empty, &invalid, pos(0, 0), 0).is_empty());
+        assert!(find_path(&test_map, &empty, &invalid, pos(0, 0), pos(0, 0)).is_none());
+        assert!(find_path(&test_map, &empty, &invalid, pos(0, 0), pos(1, 0)).is_none());
+    }
+    let walker = mover(1, 1, SizeCategory::Medium);
+    for (width, height, cell_size_ft) in [
+        (0, 2, 5),
+        (2, 0, 5),
+        (u32::MAX, 2, 5),
+        (2, u32::MAX, 5),
+        (2, 2, 0),
+        (2, 2, u32::MAX),
+    ] {
+        let mut invalid = map(width, height);
+        invalid.grid.cell_size_ft = cell_size_ft;
+        assert!(validate_step(&invalid, &empty, &walker, pos(0, 0), pos(1, 0)).is_err());
+        assert!(validate_path(&invalid, &empty, &walker, pos(0, 0), &[pos(1, 0)]).is_err());
+        assert!(reachable_cells(&invalid, &empty, &walker, pos(0, 0), u32::MAX).is_empty());
+        assert!(find_path(&invalid, &empty, &walker, pos(0, 0), pos(0, 0)).is_none());
+    }
+}
+
+#[test]
+fn searches_reject_invalid_start_goal_and_zero_length_paths() {
+    let mut test_map = map(6, 6);
+    test_map.blocked_cells.insert(pos(2, 2));
+    let occupancy = Occupancy::new(vec![occupant(
+        (4, 4),
+        1,
+        1,
+        SizeCategory::Medium,
+        OccupantRelation::NonHostile,
+    )]);
+    let walker = mover(2, 2, SizeCategory::Large);
+    let valid = pos(0, 0);
+    for invalid in [
+        pos(-1, 0),
+        pos(5, 0),
+        pos(0, 5),
+        pos(i32::MIN, 0),
+        pos(i32::MAX, i32::MAX),
+        pos(1, 1), // footprint intersects blocked terrain
+        pos(3, 3), // footprint intersects another creature
+    ] {
+        assert!(reachable_cells(&test_map, &occupancy, &walker, invalid, 0).is_empty());
+        assert!(reachable_cells(&test_map, &occupancy, &walker, invalid, 30).is_empty());
+        assert!(find_path(&test_map, &occupancy, &walker, invalid, valid).is_none());
+        assert!(find_path(&test_map, &occupancy, &walker, valid, invalid).is_none());
+        assert!(find_path(&test_map, &occupancy, &walker, invalid, invalid).is_none());
+    }
+    assert_eq!(
+        find_path(&test_map, &occupancy, &walker, valid, valid),
+        Some(PathResult {
+            anchors: vec![valid],
+            total_ft: 0,
+        })
+    );
+    assert_eq!(
+        reachable_cells(&test_map, &occupancy, &walker, valid, 0).get(&valid),
+        Some(&0)
+    );
+    assert_eq!(
+        validate_path(&test_map, &occupancy, &walker, pos(3, 3), &[pos(4, 3)]),
+        Err(PathRejection::StartOccupied)
+    );
+    assert!(validate_path(&test_map, &occupancy, &walker, pos(-1, 0), &[valid]).is_err());
+    assert!(validate_path(&test_map, &occupancy, &walker, pos(4, 0), &[pos(5, 0)]).is_err());
+    let hostile = Occupancy::new(vec![occupant(
+        (4, 4),
+        1,
+        1,
+        SizeCategory::Medium,
+        OccupantRelation::Hostile,
+    )]);
+    assert_eq!(
+        validate_step(&test_map, &hostile, &walker, pos(3, 3), pos(2, 3)),
+        Err(StepBlock::HostileCreature)
+    );
+}
+
+#[test]
+fn raw_geometry_does_not_wrap_or_expand_invalid_footprints() {
+    use encounter_forge_domain::WorldPoint;
+
+    let one = mover(1, 1, SizeCategory::Medium).footprint;
+    let two = mover(2, 2, SizeCategory::Large).footprint;
+    let min = pos(i32::MIN, i32::MIN);
+    let max = pos(i32::MAX, i32::MAX);
+    assert_eq!(cell_distance_ft(min, max, 5), u32::MAX);
+    assert_eq!(cell_distance_ft(min, max, 0), u32::MAX);
+    assert_eq!(footprint_distance_ft(min, one, max, one, 0), u32::MAX);
+    assert_eq!(footprint_distance_ft(min, one, max, one, 5), u32::MAX);
+    assert_eq!(footprint_distance_ft(max, two, min, one, 5), u32::MAX);
+    assert!(GridEdge::between(min, max).is_err());
+    for (anchor, footprint) in [
+        (max, two),
+        (pos(0, 0), mover(0, 1, SizeCategory::Medium).footprint),
+        (
+            pos(0, 0),
+            mover(u32::MAX, u32::MAX, SizeCategory::Large).footprint,
+        ),
+    ] {
+        assert!(footprint_cells(anchor, footprint).is_empty());
+        assert!(!Occupancy::default().endable_anchor(anchor, footprint));
+        assert_eq!(
+            footprint_distance_ft(anchor, footprint, min, one, 5),
+            u32::MAX
+        );
+    }
+    assert_eq!(footprint_cells(max, one), BTreeSet::from([max]));
+    assert!(!Occupancy::default().is_endable(&BTreeSet::new()));
+    assert_eq!(
+        footprint_center(max, two, u32::MAX),
+        WorldPoint::new(i32::MAX, i32::MAX)
+    );
+    assert_eq!(
+        WorldPoint::from_cell_center(min, u32::MAX),
+        WorldPoint::new(i32::MIN, i32::MIN)
+    );
+    assert_eq!(WorldPoint::new(0, 0).cell(0), min);
+}
+
+#[test]
+fn invalid_area_queries_return_no_cells_or_targets() {
+    use encounter_forge_domain::WorldPoint;
+
+    let origin = WorldPoint::new(2500, 2500);
+    let shape = AreaShape::Sphere {
+        origin,
+        radius_ft: 5,
+    };
+    let invalid = AreaShape::Sphere {
+        origin,
+        radius_ft: u32::MAX,
+    };
+    let custom = AreaShape::Cells {
+        cells: cells(&[(0, 0)]),
+    };
+    let mut grid = map(2, 2).grid;
+    grid.cell_size_ft = 0;
+    assert!(cells_in_area(&shape, &grid).is_empty());
+    assert!(cells_in_area(&custom, &grid).is_empty());
+    assert!(!custom.contains(origin, 0));
+    grid.cell_size_ft = 5;
+    assert!(!invalid.contains(origin, 5));
+    assert!(cells_in_area(&invalid, &grid).is_empty());
+    let participant = ParticipantId::new("target").expect("ID");
+    assert!(
+        footprints_in_area(
+            &shape,
+            5,
+            [(
+                participant.clone(),
+                pos(0, 0),
+                mover(u32::MAX, 1, SizeCategory::Medium).footprint,
+            )],
+        )
+        .is_empty()
+    );
+    let extreme = AreaShape::Sphere {
+        origin: WorldPoint::new(i32::MAX, i32::MAX),
+        radius_ft: 5,
+    };
+    assert!(
+        footprints_in_area(
+            &extreme,
+            5,
+            [(
+                participant,
+                pos(i32::MAX, i32::MAX),
+                mover(1, 1, SizeCategory::Medium).footprint,
+            )],
+        )
+        .is_empty()
+    );
+}
+
+#[test]
+fn ray_rejects_invalid_endpoints_and_stops_at_boundary_corner() {
+    use encounter_forge_domain::WorldPoint;
+
+    let test_map = map(4, 4);
+    let valid = WorldPoint::new(2500, 2500);
+    for invalid in [
+        WorldPoint::new(-1, 0),
+        WorldPoint::new(20_000, 0),
+        WorldPoint::new(i32::MAX, i32::MIN),
+    ] {
+        assert_eq!(
+            ray_obstruction(&test_map, valid, invalid),
+            Some(RayObstruction::InvalidInput)
+        );
+        assert_eq!(
+            ray_obstruction(&test_map, invalid, valid),
+            Some(RayObstruction::InvalidInput)
+        );
+        assert_eq!(
+            ray_obstruction(&test_map, invalid, invalid),
+            Some(RayObstruction::InvalidInput)
+        );
+    }
+    let mut invalid_map = test_map.clone();
+    invalid_map.grid.cell_size_ft = 0;
+    assert_eq!(
+        ray_obstruction(&invalid_map, valid, valid),
+        Some(RayObstruction::InvalidInput)
+    );
+    let from = WorldPoint::new(7500, 2500);
+    let to = WorldPoint::new(5000, 5000);
+    assert_eq!(ray_obstruction(&test_map, from, to), None);
+    assert_eq!(ray_obstruction(&test_map, to, from), None);
+    let mut walled = test_map;
+    walled.blocked_edges.insert(edge((1, 0), (1, 1)));
+    assert_eq!(
+        ray_obstruction(&walled, from, to),
+        Some(RayObstruction::Wall {
+            edge: edge((1, 0), (1, 1)),
+        })
+    );
+}

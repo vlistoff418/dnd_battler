@@ -80,10 +80,11 @@ impl Occupancy {
 
     /// A creature may not voluntarily end its movement in an occupied space.
     pub fn is_endable(&self, cells: &BTreeSet<GridPosition>) -> bool {
-        !self
-            .occupants
-            .iter()
-            .any(|occupant| occupant.cells.iter().any(|cell| cells.contains(cell)))
+        !cells.is_empty()
+            && !self
+                .occupants
+                .iter()
+                .any(|occupant| occupant.cells.iter().any(|cell| cells.contains(cell)))
     }
 
     pub fn endable_anchor(&self, anchor: GridPosition, footprint: Footprint) -> bool {

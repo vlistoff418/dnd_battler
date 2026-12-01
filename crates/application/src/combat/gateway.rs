@@ -515,16 +515,37 @@ where
                 vec![CoverReason::MissingPosition],
             ));
         };
+        if map.grid.validate().is_err() {
+            return Ok(estimate(CoverStatus::Unknown, vec![CoverReason::NoMapData]));
+        }
+        if !map.grid.contains_footprint(
+            attacker_position,
+            attacker.footprint.width_cells,
+            attacker.footprint.height_cells,
+        ) || !map.grid.contains_footprint(
+            target_position,
+            target.footprint.width_cells,
+            target.footprint.height_cells,
+        ) {
+            return Ok(estimate(
+                CoverStatus::Unknown,
+                vec![CoverReason::MissingPosition],
+            ));
+        }
         let cell_size_ft = map.grid.cell_size_ft;
         let from = spatial::footprint_center(attacker_position, attacker.footprint, cell_size_ft);
         let to = spatial::footprint_center(target_position, target.footprint, cell_size_ft);
-        if spatial::ray_obstruction(map, from, to).is_some() {
-            return Ok(estimate(
+        match spatial::ray_obstruction(map, from, to) {
+            Some(spatial::RayObstruction::InvalidInput) => Ok(estimate(
+                CoverStatus::Unknown,
+                vec![CoverReason::MissingPosition],
+            )),
+            Some(_) => Ok(estimate(
                 CoverStatus::Unknown,
                 vec![CoverReason::RayCrossesObstruction],
-            ));
+            )),
+            None => Ok(estimate(CoverStatus::NoObstructionDetected, Vec::new())),
         }
-        Ok(estimate(CoverStatus::NoObstructionDetected, Vec::new()))
     }
 
     fn valid_targets(&self, query: &TargetQuery) -> Result<TargetOptions, QueryError> {
