@@ -107,7 +107,9 @@ fn started_battle() -> (
     started_battle_at(1)
 }
 
-fn started_battle_at(target_x: i32) -> (
+fn started_battle_at(
+    target_x: i32,
+) -> (
     CombatGateway<InMemoryCombatRepository, StaticControllerPolicy, fixture::SequentialEventIds>,
     u32,
 ) {
@@ -127,12 +129,7 @@ fn started_battle_at(target_x: i32) -> (
     let mut map = fixture::basic_map();
     map.grid.width_cells = map.grid.width_cells.max(target_x as u32 + 1);
     for (id, payload) in [
-        (
-            "set-map",
-            CombatCommand::SetMap {
-                map: Box::new(map),
-            },
-        ),
+        ("set-map", CombatCommand::SetMap { map: Box::new(map) }),
         ("begin-initiative", CombatCommand::BeginInitiativeSetup {}),
     ] {
         revision = accepted(
@@ -1149,7 +1146,11 @@ fn long_range_disadvantage_composes_with_all_declared_sources() {
         assert_eq!(roll.advantage, expected);
         assert_eq!(
             roll.groups[0].count,
-            if expected == AdvantageMode::Normal { 1 } else { 2 }
+            if expected == AdvantageMode::Normal {
+                1
+            } else {
+                2
+            }
         );
         assert!(events.iter().any(|event| matches!(
             &event.payload,
@@ -1210,7 +1211,10 @@ fn finesse_rejects_non_weapon_ability_choices_without_mutation() {
             revision
         );
         assert_eq!(
-            gateway.snapshot(&encounter).expect("snapshot").canonical_hash,
+            gateway
+                .snapshot(&encounter)
+                .expect("snapshot")
+                .canonical_hash,
             before.canonical_hash
         );
     }

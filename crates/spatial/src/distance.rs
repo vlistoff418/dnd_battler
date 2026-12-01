@@ -72,8 +72,14 @@ fn valid_footprint(anchor: GridPosition, footprint: Footprint) -> bool {
     footprint.validate().is_ok()
         && footprint.width_cells <= MAX_MAP_CELLS_PER_SIDE
         && footprint.height_cells <= MAX_MAP_CELLS_PER_SIDE
-        && anchor.x.checked_add(footprint.width_cells as i32 - 1).is_some()
-        && anchor.y.checked_add(footprint.height_cells as i32 - 1).is_some()
+        && anchor
+            .x
+            .checked_add(footprint.width_cells as i32 - 1)
+            .is_some()
+        && anchor
+            .y
+            .checked_add(footprint.height_cells as i32 - 1)
+            .is_some()
 }
 
 /// Every cell occupied by a rectangular footprint anchored at its top-left cell.

@@ -9,8 +9,12 @@ use encounter_forge_domain::{GridEdge, GridPosition, MapDefinition, WorldPoint};
 pub enum RayObstruction {
     /// Invalid grid or endpoints: the ray cannot establish a clear passage.
     InvalidInput,
-    BlockedCell { cell: GridPosition },
-    Wall { edge: GridEdge },
+    BlockedCell {
+        cell: GridPosition,
+    },
+    Wall {
+        edge: GridEdge,
+    },
 }
 
 /// Walks the grid cells a segment passes through (exact integer DDA in
