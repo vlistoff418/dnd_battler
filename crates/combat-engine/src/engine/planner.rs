@@ -681,7 +681,7 @@ fn attack_rejection(error: attack::AttackError) -> CommandRejection {
         ),
         attack::AttackError::InvalidOption => rej(
             RejectionCode::InvalidAttack,
-            "attack option requires the matching weapon property",
+            "attack option requires a matching weapon property and a valid ability choice",
         ),
         attack::AttackError::MixedDiceComponent => rej(
             RejectionCode::RequiresRuling,
@@ -758,6 +758,10 @@ fn move_rejection(error: movement::MoveLegalityError) -> CommandRejection {
             encounter_forge_spatial::PathRejection::StepHostileCreature { .. } => rej(
                 RejectionCode::MovementBlocked,
                 "the path crosses a hostile creature",
+            ),
+            encounter_forge_spatial::PathRejection::StartOccupied => rej(
+                RejectionCode::MovementBlocked,
+                "cannot start movement in an occupied space",
             ),
             encounter_forge_spatial::PathRejection::EndOccupied => rej(
                 RejectionCode::MovementBlocked,

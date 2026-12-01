@@ -17,7 +17,7 @@ use encounter_forge_application::combat::{
 use encounter_forge_application::demo;
 use encounter_forge_combat_engine::{
     CombatEvent, CombatSnapshot, CommandEnvelope, CommandOutcome, DiceProvider, EncounterState,
-    EventIdFactory, RollRequest, RollResolutionError,
+    EventIdFactory, PendingResolution, RollRequest, RollResolutionError,
 };
 use encounter_forge_domain::{
     ControllerId, CreatureDefinition, DefinitionId, EncounterId, EncounterParticipant, EventId,
@@ -151,14 +151,27 @@ impl CombatState {
 
     /// Create a new encounter with the demo definitions pinned to it.
     pub fn create_encounter(&self, encounter_id: &str) -> Result<EncounterSummary, TransportError> {
+        self.create_encounter_with_dice_test(encounter_id, false)
+    }
+
+    pub fn create_encounter_with_dice_test(
+        &self,
+        encounter_id: &str,
+        include_dice_test: bool,
+    ) -> Result<EncounterSummary, TransportError> {
         let encounter_id =
             EncounterId::new(encounter_id).map_err(|_| invalid_input("Invalid encounter ID."))?;
         let ruleset = ruleset_5e_2014().map_err(|_| TransportError::storage())?;
-        let state = EncounterState::new(encounter_id.clone(), ruleset)
+        let mut state = EncounterState::new(encounter_id.clone(), ruleset)
             .with_definition(demo::demo_hero())
             .map_err(|_| TransportError::storage())?
             .with_definition(demo::demo_goblin())
             .map_err(|_| TransportError::storage())?;
+        if include_dice_test {
+            state = state
+                .with_definition(demo::demo_multi_dice_hero())
+                .map_err(|_| TransportError::storage())?;
+        }
         let summary = EncounterSummary {
             encounter_id,
             revision: state.revision(),
@@ -187,7 +200,15 @@ impl CombatState {
     }
 
     pub fn events(&self, encounter: &EncounterId) -> Result<Vec<CombatEvent>, QueryError> {
-        self.with_gateway(|gateway| Ok(gateway.events(encounter)))
+        self.events_after(encounter, EventSequence::ZERO)
+    }
+
+    pub fn events_after(
+        &self,
+        encounter: &EncounterId,
+        after: EventSequence,
+    ) -> Result<Vec<CombatEvent>, QueryError> {
+        self.with_gateway(|gateway| Ok(gateway.events_after(encounter, after)))
             .map_err(|_| QueryError::InvalidState)?
     }
 
@@ -216,6 +237,14 @@ impl CombatState {
 
     pub fn valid_targets(&self, query: &TargetQuery) -> Result<TargetOptions, QueryError> {
         self.with_gateway(|gateway| Ok(gateway.valid_targets(query)))
+            .map_err(|_| QueryError::InvalidState)?
+    }
+
+    pub fn preview_attack(
+        &self,
+        command: &CommandEnvelope,
+    ) -> Result<PendingResolution, QueryError> {
+        self.with_gateway(|gateway| Ok(gateway.preview_attack(command)))
             .map_err(|_| QueryError::InvalidState)?
     }
 
@@ -266,11 +295,14 @@ pub async fn combat_demo_participant(
 pub async fn combat_create_encounter(
     state: State<'_, CombatState>,
     encounter_id: String,
+    include_dice_test: Option<bool>,
 ) -> Result<EncounterSummary, TransportError> {
     let state = state.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || state.create_encounter(&encounter_id))
-        .await
-        .map_err(|_| TransportError::storage())?
+    tauri::async_runtime::spawn_blocking(move || {
+        state.create_encounter_with_dice_test(&encounter_id, include_dice_test.unwrap_or(false))
+    })
+    .await
+    .map_err(|_| TransportError::storage())?
 }
 
 #[tauri::command]
@@ -298,11 +330,14 @@ pub async fn combat_snapshot(
 pub async fn combat_events(
     state: State<'_, CombatState>,
     encounter_id: EncounterId,
+    after_sequence: Option<EventSequence>,
 ) -> Result<Vec<CombatEvent>, QueryError> {
     let state = state.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || state.events(&encounter_id))
-        .await
-        .map_err(|_| invalid_encounter_id())?
+    tauri::async_runtime::spawn_blocking(move || {
+        state.events_after(&encounter_id, after_sequence.unwrap_or(EventSequence::ZERO))
+    })
+    .await
+    .map_err(|_| invalid_encounter_id())?
 }
 
 #[tauri::command]
@@ -356,6 +391,17 @@ pub async fn combat_valid_targets(
 ) -> Result<TargetOptions, QueryError> {
     let state = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || state.valid_targets(&query))
+        .await
+        .map_err(|_| invalid_encounter_id())?
+}
+
+#[tauri::command]
+pub async fn combat_preview_attack(
+    state: State<'_, CombatState>,
+    command: CommandEnvelope,
+) -> Result<PendingResolution, QueryError> {
+    let state = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || state.preview_attack(&command))
         .await
         .map_err(|_| invalid_encounter_id())?
 }

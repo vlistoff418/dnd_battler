@@ -12,3 +12,7 @@ resolver = "3"
 
 [workspace.package]
 edition = "2024"
+
+[workspace.dependencies]
+# Serde retains strict runtime validation; ts-rs does not model every attribute.
+ts-rs = { version = "=12.0.1", features = ["no-serde-warnings"] }

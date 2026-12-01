@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use encounter_forge_domain::{Footprint, GridPosition, WorldPoint};
+use encounter_forge_domain::{Footprint, GridPosition, MAX_MAP_CELLS_PER_SIDE, WorldPoint};
 
 /// Chebyshev distance in cells: one diagonal step counts as one cell (the
 /// default 2014 grid profile, spec §4.2).
@@ -10,14 +10,19 @@ pub fn chebyshev_cells(a: GridPosition, b: GridPosition) -> u32 {
     u32::try_from(dx.max(dy)).unwrap_or(u32::MAX)
 }
 
-/// Distance between two cells in feet under the default profile.
+/// Distance between two cells in feet under the default profile, saturating
+/// at `u32::MAX` if the exact distance is not representable or the cell size is zero.
 pub fn cell_distance_ft(a: GridPosition, b: GridPosition, cell_size_ft: u32) -> u32 {
-    chebyshev_cells(a, b) * cell_size_ft
+    if cell_size_ft == 0 {
+        return u32::MAX;
+    }
+    chebyshev_cells(a, b).saturating_mul(cell_size_ft)
 }
 
 /// Minimum distance between two rectangular footprints in feet: the gap
 /// between the occupied cell intervals on each axis, then `5 * max(gap)`
-/// (spec §4.2). Adjacent footprints are 5 ft apart.
+/// (spec §4.2). Adjacent footprints are 5 ft apart. Invalid footprints and
+/// distances exceeding the return type yield `u32::MAX`.
 pub fn footprint_distance_ft(
     a_anchor: GridPosition,
     a_footprint: Footprint,
@@ -25,6 +30,12 @@ pub fn footprint_distance_ft(
     b_footprint: Footprint,
     cell_size_ft: u32,
 ) -> u32 {
+    if cell_size_ft == 0
+        || !valid_footprint(a_anchor, a_footprint)
+        || !valid_footprint(b_anchor, b_footprint)
+    {
+        return u32::MAX;
+    }
     let gap_x = interval_gap(
         a_anchor.x,
         a_footprint.width_cells,
@@ -37,7 +48,7 @@ pub fn footprint_distance_ft(
         b_anchor.y,
         b_footprint.height_cells,
     );
-    cell_size_ft * gap_x.max(gap_y)
+    cell_size_ft.saturating_mul(gap_x.max(gap_y))
 }
 
 fn interval_gap(a_start: i32, a_len: u32, b_start: i32, b_len: u32) -> u32 {
@@ -55,9 +66,29 @@ fn interval_gap(a_start: i32, a_len: u32, b_start: i32, b_len: u32) -> u32 {
     u32::try_from(gap).unwrap_or(u32::MAX)
 }
 
+// General geometry also serves placement, which is not limited to the
+// smaller pathfinding footprint cap. No footprint can exceed a legal map.
+fn valid_footprint(anchor: GridPosition, footprint: Footprint) -> bool {
+    footprint.validate().is_ok()
+        && footprint.width_cells <= MAX_MAP_CELLS_PER_SIDE
+        && footprint.height_cells <= MAX_MAP_CELLS_PER_SIDE
+        && anchor
+            .x
+            .checked_add(footprint.width_cells as i32 - 1)
+            .is_some()
+        && anchor
+            .y
+            .checked_add(footprint.height_cells as i32 - 1)
+            .is_some()
+}
+
 /// Every cell occupied by a rectangular footprint anchored at its top-left cell.
+/// Invalid or unrepresentable footprints return an empty set.
 pub fn footprint_cells(anchor: GridPosition, footprint: Footprint) -> BTreeSet<GridPosition> {
     let mut cells = BTreeSet::new();
+    if !valid_footprint(anchor, footprint) {
+        return cells;
+    }
     for dy in 0..footprint.height_cells {
         for dx in 0..footprint.width_cells {
             cells.insert(GridPosition {
@@ -70,16 +101,17 @@ pub fn footprint_cells(anchor: GridPosition, footprint: Footprint) -> BTreeSet<G
 }
 
 /// Center of a footprint in milli-feet. Exact for any footprint size because
-/// the cell size in milli-feet is even.
+/// the cell size in milli-feet is even. Unrepresentable coordinates saturate;
+/// map-aware callers must validate the footprint and grid first.
 pub fn footprint_center(
     anchor: GridPosition,
     footprint: Footprint,
     cell_size_ft: u32,
 ) -> WorldPoint {
-    let cell_mft = i64::from(cell_size_ft) * 1000;
+    let cell_mft = i128::from(cell_size_ft) * 1000;
     let center = |origin: i32, span: u32| {
-        (i64::from(origin) * cell_mft + i64::from(span) * cell_mft / 2)
-            .clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32
+        (i128::from(origin) * cell_mft + i128::from(span) * cell_mft / 2)
+            .clamp(i128::from(i32::MIN), i128::from(i32::MAX)) as i32
     };
     WorldPoint {
         x_mft: center(anchor.x, footprint.width_cells),

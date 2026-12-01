@@ -1,9 +1,9 @@
 use encounter_forge_combat_engine::{
     CombatCommand, CombatEvent, CombatSnapshot, CommandEnvelope, CommandOutcome, DecisionContext,
-    DiceProvider, EncounterState, EventIdFactory, ExecuteError, NoAutoDice, RejectionCode,
-    ResolutionState, ScenePhase, execute_with_dice, movement,
+    DiceProvider, EncounterState, EventIdFactory, ExecuteError, NoAutoDice, PendingResolution,
+    RejectionCode, ResolutionState, ScenePhase, execute_with_dice, movement, preview_attack,
 };
-use encounter_forge_domain::{DecisionId, EncounterId};
+use encounter_forge_domain::{DecisionId, EncounterId, EventSequence};
 use encounter_forge_spatial as spatial;
 use sha2::{Digest, Sha256};
 
@@ -103,12 +103,12 @@ where
         Ok(hex::encode(Sha256::digest(bytes)))
     }
 
-    fn load_record(
+    fn load_command_context(
         &self,
-        encounter: &EncounterId,
-    ) -> Result<super::EncounterRecord, TransportError> {
+        command: &CommandEnvelope,
+    ) -> Result<super::CommandContext, TransportError> {
         self.repository
-            .load(encounter)
+            .load_command_context(&command.encounter_id, &command.command_id)
             .map_err(|_| TransportError::storage())?
             .ok_or_else(|| {
                 TransportError::new(
@@ -118,9 +118,9 @@ where
             })
     }
 
-    fn query_record(&self, encounter: &EncounterId) -> Result<super::EncounterRecord, QueryError> {
+    fn query_state(&self, encounter: &EncounterId) -> Result<EncounterState, QueryError> {
         self.repository
-            .load(encounter)
+            .load_state(encounter)
             .map_err(|_| QueryError::Storage)?
             .ok_or(QueryError::EncounterNotFound)
     }
@@ -195,11 +195,11 @@ where
     I: EventIdFactory,
 {
     fn submit(&mut self, command: CommandEnvelope) -> Result<CommandOutcome, TransportError> {
-        let record = self.load_record(&command.encounter_id)?;
+        let record = self.load_command_context(&command)?;
         let current_revision = record.state.revision();
         let payload_hash = Self::payload_hash(&command)?;
 
-        if let Some(receipt) = record.receipts.get(&command.command_id) {
+        if let Some(receipt) = &record.receipt {
             if receipt.payload_hash == payload_hash {
                 return Ok(receipt.outcome());
             }
@@ -295,14 +295,24 @@ where
     I: EventIdFactory,
 {
     fn snapshot(&self, encounter: &EncounterId) -> Result<CombatSnapshot, QueryError> {
-        self.query_record(encounter)?
-            .state
+        self.query_state(encounter)?
             .read_model()
             .map_err(|_| QueryError::InvalidState)
     }
 
     fn events(&self, encounter: &EncounterId) -> Result<Vec<CombatEvent>, QueryError> {
-        Ok(self.query_record(encounter)?.events.clone())
+        self.events_after(encounter, EventSequence::ZERO)
+    }
+
+    fn events_after(
+        &self,
+        encounter: &EncounterId,
+        after: EventSequence,
+    ) -> Result<Vec<CombatEvent>, QueryError> {
+        self.repository
+            .load_events_after(encounter, after)
+            .map_err(|_| QueryError::Storage)?
+            .ok_or(QueryError::EncounterNotFound)
     }
 
     fn decision_context(
@@ -310,16 +320,26 @@ where
         encounter: &EncounterId,
         id: &DecisionId,
     ) -> Result<DecisionContext, QueryError> {
-        let record = self.query_record(encounter)?;
-        record
-            .state
+        self.query_state(encounter)?
             .decision_context(id)
             .ok_or(QueryError::DecisionNotFound)
     }
 
+    fn preview_attack(&self, command: &CommandEnvelope) -> Result<PendingResolution, QueryError> {
+        let state = self.query_state(&command.encounter_id)?;
+        Self::check_query_revision(&state, command.expected_revision)?;
+        self.policy
+            .authorize(&command.source, Permission::ControlParticipant)
+            .map_err(|_| QueryError::Unauthorized)?;
+        preview_attack(&state, command).map_err(|rejection| match rejection.code {
+            RejectionCode::UnknownActor => QueryError::UnknownActor,
+            _ => QueryError::InvalidState,
+        })
+    }
+
     fn legal_actions(&self, query: &ActionQuery) -> Result<ActionOptions, QueryError> {
-        let record = self.query_record(&query.encounter_id)?;
-        Self::check_query_revision(&record.state, query.expected_revision)?;
+        let state = self.query_state(&query.encounter_id)?;
+        Self::check_query_revision(&state, query.expected_revision)?;
         let known = [
             Permission::ManageEncounter,
             Permission::ControlParticipant,
@@ -330,7 +350,7 @@ where
         if !known {
             return Err(QueryError::Unauthorized);
         }
-        let mut options = legal_actions(&record.state, query);
+        let mut options = legal_actions(&state, query);
         options.actions.retain(|option| {
             self.policy
                 .authorize(&query.source, Self::action_permission(option.command))
@@ -340,9 +360,9 @@ where
     }
 
     fn reachable_cells(&self, query: &MovementQuery) -> Result<MovementOptions, QueryError> {
-        let record = self.query_record(&query.encounter_id)?;
-        Self::check_query_revision(&record.state, query.expected_revision)?;
-        let state = &record.state;
+        let state = self.query_state(&query.encounter_id)?;
+        Self::check_query_revision(&state, query.expected_revision)?;
+        let state = &state;
         if state.participant(&query.actor).is_none() {
             return Err(QueryError::UnknownActor);
         }
@@ -394,9 +414,9 @@ where
     }
 
     fn preview_move(&self, query: &MovementPreviewQuery) -> Result<MovementPreview, QueryError> {
-        let record = self.query_record(&query.encounter_id)?;
-        Self::check_query_revision(&record.state, query.expected_revision)?;
-        let state = &record.state;
+        let state = self.query_state(&query.encounter_id)?;
+        Self::check_query_revision(&state, query.expected_revision)?;
+        let state = &state;
         let Some(participant) = state.participant(&query.actor) else {
             return Err(QueryError::UnknownActor);
         };
@@ -470,9 +490,9 @@ where
     }
 
     fn estimate_cover(&self, query: &CoverQuery) -> Result<CoverEstimate, QueryError> {
-        let record = self.query_record(&query.encounter_id)?;
-        Self::check_query_revision(&record.state, query.expected_revision)?;
-        let state = &record.state;
+        let state = self.query_state(&query.encounter_id)?;
+        Self::check_query_revision(&state, query.expected_revision)?;
+        let state = &state;
         let attacker = state
             .participant(&query.attacker)
             .ok_or(QueryError::UnknownActor)?;
@@ -495,25 +515,46 @@ where
                 vec![CoverReason::MissingPosition],
             ));
         };
+        if map.grid.validate().is_err() {
+            return Ok(estimate(CoverStatus::Unknown, vec![CoverReason::NoMapData]));
+        }
+        if !map.grid.contains_footprint(
+            attacker_position,
+            attacker.footprint.width_cells,
+            attacker.footprint.height_cells,
+        ) || !map.grid.contains_footprint(
+            target_position,
+            target.footprint.width_cells,
+            target.footprint.height_cells,
+        ) {
+            return Ok(estimate(
+                CoverStatus::Unknown,
+                vec![CoverReason::MissingPosition],
+            ));
+        }
         let cell_size_ft = map.grid.cell_size_ft;
         let from = spatial::footprint_center(attacker_position, attacker.footprint, cell_size_ft);
         let to = spatial::footprint_center(target_position, target.footprint, cell_size_ft);
-        if spatial::ray_obstruction(map, from, to).is_some() {
-            return Ok(estimate(
+        match spatial::ray_obstruction(map, from, to) {
+            Some(spatial::RayObstruction::InvalidInput) => Ok(estimate(
+                CoverStatus::Unknown,
+                vec![CoverReason::MissingPosition],
+            )),
+            Some(_) => Ok(estimate(
                 CoverStatus::Unknown,
                 vec![CoverReason::RayCrossesObstruction],
-            ));
+            )),
+            None => Ok(estimate(CoverStatus::NoObstructionDetected, Vec::new())),
         }
-        Ok(estimate(CoverStatus::NoObstructionDetected, Vec::new()))
     }
 
     fn valid_targets(&self, query: &TargetQuery) -> Result<TargetOptions, QueryError> {
-        let record = self.query_record(&query.encounter_id)?;
-        Self::check_query_revision(&record.state, query.expected_revision)?;
-        if record.state.participant(&query.actor).is_none() {
+        let state = self.query_state(&query.encounter_id)?;
+        Self::check_query_revision(&state, query.expected_revision)?;
+        if state.participant(&query.actor).is_none() {
             return Err(QueryError::UnknownActor);
         }
-        Ok(weapon_targets(&record.state, &query.actor, &query.action)
-            .unwrap_or_else(|| unsupported_targets(&record.state)))
+        Ok(weapon_targets(&state, &query.actor, &query.action)
+            .unwrap_or_else(|| unsupported_targets(&state)))
     }
 }

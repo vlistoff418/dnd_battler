@@ -163,7 +163,10 @@ pub fn check_attack(
         .find(|attack| attack.id == input.attack)
         .cloned()
         .ok_or(AttackError::UnknownAttack)?;
-    if input.ability_choice.is_some() && !profile.properties.contains(&WeaponProperty::Finesse) {
+    if let Some(ability) = input.ability_choice
+        && (!profile.properties.contains(&WeaponProperty::Finesse)
+            || !matches!(ability, Ability::Strength | Ability::Dexterity))
+    {
         return Err(AttackError::InvalidOption);
     }
     if input.two_handed && !profile.properties.contains(&WeaponProperty::Versatile) {
@@ -228,18 +231,10 @@ pub fn check_attack(
     };
     let bonus = attack_bonus(attacker_definition, &profile, ranged, input)?;
     let target_ac = effective_armor_class(target_definition)?;
-    let declared = advantage_mode(
+    let mode = advantage_mode(
         input.advantage_sources.len(),
-        input.disadvantage_sources.len(),
+        input.disadvantage_sources.len() + usize::from(long_range),
     );
-    let mode = if long_range {
-        match declared {
-            AdvantageMode::Advantage => AdvantageMode::Normal,
-            _ => AdvantageMode::Disadvantage,
-        }
-    } else {
-        declared
-    };
     Ok(AttackLegality {
         profile,
         mode,

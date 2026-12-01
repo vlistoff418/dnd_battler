@@ -543,3 +543,36 @@ fn invalid_ruling_is_rejected_without_mutation() {
         .expect("snapshot");
     assert_eq!(snapshot.participants[0].hp.current(), 7);
 }
+
+#[test]
+fn duplicate_memory_create_preserves_committed_record() {
+    let original = EncounterRecord::new(fixture::setup_state());
+    let encounter = original.state.id().clone();
+    let repository = InMemoryCombatRepository::new([original.clone()]).expect("repository");
+    let mut gateway = CombatGateway::new(
+        repository,
+        StaticControllerPolicy::single_test(fixture::id("test-controller")),
+        fixture::SequentialEventIds,
+    );
+    let command = fixture::command(
+        "duplicate-create-setup",
+        0,
+        CombatCommand::SetMap {
+            map: Box::new(fixture::basic_map()),
+        },
+    );
+    assert!(matches!(
+        gateway.submit(command).expect("submit"),
+        CommandOutcome::Accepted { .. }
+    ));
+    let before = gateway
+        .repository()
+        .load(&encounter)
+        .expect("load")
+        .expect("encounter");
+    assert!(gateway.repository_mut().create(original).is_err());
+    assert_eq!(
+        gateway.repository().load(&encounter).expect("load"),
+        Some(before)
+    );
+}

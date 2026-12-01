@@ -104,6 +104,15 @@ fn started_battle() -> (
     CombatGateway<InMemoryCombatRepository, StaticControllerPolicy, fixture::SequentialEventIds>,
     u32,
 ) {
+    started_battle_at(1)
+}
+
+fn started_battle_at(
+    target_x: i32,
+) -> (
+    CombatGateway<InMemoryCombatRepository, StaticControllerPolicy, fixture::SequentialEventIds>,
+    u32,
+) {
     let mut gateway = gateway(fixture::setup_state());
     let (revision, _) = accepted(
         gateway
@@ -111,19 +120,16 @@ fn started_battle() -> (
                 "add-second",
                 0,
                 CombatCommand::AddParticipant {
-                    participant: Box::new(fixture::participant_at("goblin-2", 1, 0)),
+                    participant: Box::new(fixture::participant_at("goblin-2", target_x, 0)),
                 },
             ))
             .expect("add second"),
     );
     let mut revision = revision.get();
+    let mut map = fixture::basic_map();
+    map.grid.width_cells = map.grid.width_cells.max(target_x as u32 + 1);
     for (id, payload) in [
-        (
-            "set-map",
-            CombatCommand::SetMap {
-                map: Box::new(fixture::basic_map()),
-            },
-        ),
+        ("set-map", CombatCommand::SetMap { map: Box::new(map) }),
         ("begin-initiative", CombatCommand::BeginInitiativeSetup {}),
     ] {
         revision = accepted(
@@ -1106,4 +1112,275 @@ fn target_and_action_queries_expose_weapon_attacks() {
         .find(|option| option.command == ActionCommandKind::Attack)
         .expect("attack option");
     assert_eq!(attack.status, ActionAvailability::RequiresSelection);
+}
+
+#[test]
+fn long_range_disadvantage_composes_with_all_declared_sources() {
+    for (target_x, advantages, disadvantages, expected) in [
+        (16, 0, 0, AdvantageMode::Normal),
+        (16, 1, 0, AdvantageMode::Advantage),
+        (16, 1, 1, AdvantageMode::Normal),
+        (17, 0, 0, AdvantageMode::Disadvantage),
+        (17, 0, 2, AdvantageMode::Disadvantage),
+        (17, 1, 0, AdvantageMode::Normal),
+        (17, 1, 1, AdvantageMode::Normal),
+        (17, 2, 2, AdvantageMode::Normal),
+        (64, 1, 1, AdvantageMode::Normal),
+    ] {
+        let (mut gateway, revision) = started_battle_at(target_x);
+        let (_, events) = accepted(
+            gateway
+                .submit(attack_command(
+                    "range-attack",
+                    revision,
+                    "shortbow",
+                    "goblin-2",
+                    (0..advantages).map(|i| format!("advantage-{i}")).collect(),
+                    (0..disadvantages)
+                        .map(|i| format!("disadvantage-{i}"))
+                        .collect(),
+                ))
+                .expect("range attack"),
+        );
+        let roll = pending_roll(&events);
+        assert_eq!(roll.advantage, expected);
+        assert_eq!(
+            roll.groups[0].count,
+            if expected == AdvantageMode::Normal {
+                1
+            } else {
+                2
+            }
+        );
+        assert!(events.iter().any(|event| matches!(
+            &event.payload,
+            EventPayload::AttackDeclared { mode, .. } if *mode == expected
+        )));
+    }
+    let (mut gateway, revision) = started_battle_at(65);
+    assert_eq!(
+        rejected(
+            gateway
+                .submit(attack_command(
+                    "out-of-range",
+                    revision,
+                    "shortbow",
+                    "goblin-2",
+                    vec!["advantage".to_owned()],
+                    Vec::new(),
+                ))
+                .expect("out-of-range attack"),
+            RejectionCode::OutOfRange,
+        )
+        .get(),
+        revision
+    );
+}
+
+#[test]
+fn finesse_rejects_non_weapon_ability_choices_without_mutation() {
+    let (mut gateway, revision) = started_battle();
+    let encounter = fixture::id::<EncounterId>("encounter-1");
+    let before = gateway.snapshot(&encounter).expect("snapshot");
+    for (index, ability) in [
+        Ability::Constitution,
+        Ability::Intelligence,
+        Ability::Wisdom,
+        Ability::Charisma,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut command = attack_command(
+            &format!("invalid-finesse-{index}"),
+            revision,
+            "scimitar",
+            "goblin-2",
+            Vec::new(),
+            Vec::new(),
+        );
+        if let CombatCommand::Attack { ability_choice, .. } = &mut command.payload {
+            *ability_choice = Some(ability);
+        }
+        assert_eq!(
+            rejected(
+                gateway.submit(command).expect("invalid finesse choice"),
+                RejectionCode::InvalidAttack,
+            )
+            .get(),
+            revision
+        );
+        assert_eq!(
+            gateway
+                .snapshot(&encounter)
+                .expect("snapshot")
+                .canonical_hash,
+            before.canonical_hash
+        );
+    }
+}
+
+#[test]
+fn finesse_choices_preserve_fixed_and_explicit_derived_attack_models() {
+    use encounter_forge_combat_engine::attack::{AttackInput, check_attack};
+
+    let mut definition = fixture::definition();
+    definition.abilities.intelligence = 18;
+    let mut derived = definition.attacks[0].clone();
+    derived.id = fixture::id("derived-finesse");
+    derived.bonus = AttackBonusModel::Derived {
+        ability: Some(Ability::Intelligence),
+        proficient: true,
+        additional_bonus: 1,
+    };
+    let mut non_finesse = derived.clone();
+    non_finesse.id = fixture::id("derived-non-finesse");
+    non_finesse.properties.remove(&WeaponProperty::Finesse);
+    definition.attacks.extend([derived, non_finesse]);
+    let mut attacker = fixture::participant_at("goblin-1", 0, 0);
+    attacker.economy.actions_remaining = 1;
+    let state = EncounterState::new(fixture::id("encounter-1"), definition.ruleset.clone())
+        .with_definition(definition)
+        .expect("definition")
+        .with_participant(attacker)
+        .expect("attacker")
+        .with_participant(fixture::participant_at("goblin-2", 1, 0))
+        .expect("target");
+    for (attack, ability_choice, expected_bonus) in [
+        ("scimitar", None, 4),
+        ("scimitar", Some(Ability::Strength), 4),
+        ("scimitar", Some(Ability::Dexterity), 4),
+        ("derived-finesse", None, 7),
+        ("derived-non-finesse", None, 7),
+        ("derived-finesse", Some(Ability::Strength), 2),
+        ("derived-finesse", Some(Ability::Dexterity), 5),
+    ] {
+        let legality = check_attack(
+            &state,
+            &fixture::id("goblin-1"),
+            &AttackInput {
+                attack: fixture::id(attack),
+                target: fixture::id("goblin-2"),
+                ability_choice,
+                two_handed: false,
+                thrown: false,
+                advantage_sources: Vec::new(),
+                disadvantage_sources: Vec::new(),
+            },
+        )
+        .expect("legal attack");
+        assert_eq!(legality.bonus, expected_bonus);
+    }
+}
+
+#[test]
+fn attack_preview_is_read_only_and_matches_the_committed_request() {
+    let (mut gateway, revision) = started_battle();
+    let encounter = fixture::id::<EncounterId>("encounter-1");
+    let command = attack_command(
+        "preview-attack",
+        revision,
+        "shortbow",
+        "goblin-2",
+        vec!["test-advantage".to_owned()],
+        Vec::new(),
+    );
+    let before = gateway.snapshot(&encounter).expect("snapshot");
+    let journal = gateway.events(&encounter).expect("events");
+    let preview = gateway.preview_attack(&command).expect("preview");
+    assert_eq!(
+        preview.roll_request.as_ref().expect("attack roll").groups[0].count,
+        2
+    );
+    assert_eq!(
+        gateway.preview_attack(&command).expect("repeat preview"),
+        preview
+    );
+    assert_eq!(gateway.snapshot(&encounter).expect("snapshot"), before);
+    assert_eq!(gateway.events(&encounter).expect("events"), journal);
+    let context = gateway
+        .repository()
+        .load_command_context(&encounter, &command.command_id)
+        .expect("context")
+        .expect("encounter");
+    assert!(context.receipt.is_none());
+
+    let mut stale = command.clone();
+    stale.expected_revision = Revision::ZERO;
+    assert_eq!(
+        gateway.preview_attack(&stale),
+        Err(QueryError::RevisionConflict {
+            current_revision: Revision::new(revision),
+        })
+    );
+    let mut unauthorized = command.clone();
+    unauthorized.source = CommandSource::Human {
+        controller_id: fixture::id("unknown-controller"),
+    };
+    assert_eq!(
+        gateway.preview_attack(&unauthorized),
+        Err(QueryError::Unauthorized)
+    );
+    let mut non_attack = command.clone();
+    non_attack.payload = CombatCommand::EndTurn {};
+    assert_eq!(
+        gateway.preview_attack(&non_attack),
+        Err(QueryError::InvalidState)
+    );
+    assert_eq!(gateway.snapshot(&encounter).expect("snapshot"), before);
+    assert_eq!(gateway.events(&encounter).expect("events"), journal);
+
+    let (_, events) = accepted(gateway.submit(command).expect("submit attack"));
+    assert_eq!(
+        pending_roll(&events),
+        preview.roll_request.expect("preview roll")
+    );
+    let after = gateway.snapshot(&encounter).expect("snapshot");
+    let before_actor = before
+        .participants
+        .iter()
+        .find(|p| p.id.as_str() == "goblin-1")
+        .unwrap();
+    let after_actor = after
+        .participants
+        .iter()
+        .find(|p| p.id.as_str() == "goblin-1")
+        .unwrap();
+    assert_eq!(
+        after_actor.economy.actions_remaining + 1,
+        before_actor.economy.actions_remaining
+    );
+    assert_eq!(
+        after_actor.resources[&fixture::id::<ResourceId>("arrows")].current() + 1,
+        before_actor.resources[&fixture::id::<ResourceId>("arrows")].current()
+    );
+}
+
+#[test]
+fn dice_test_profile_uses_existing_multi_group_and_critical_rules() {
+    let definition = encounter_forge_application::demo::demo_multi_dice_hero();
+    definition.validate().expect("valid demo definition");
+    let profile = &definition.attacks[0];
+    let (groups, modifiers) = attack::damage_groups(profile, false, false).expect("normal damage");
+    assert_eq!(
+        groups
+            .iter()
+            .map(|g| (g.sides, g.count))
+            .collect::<Vec<_>>(),
+        vec![(6, 2), (4, 1)]
+    );
+    let (critical, critical_modifiers) =
+        attack::damage_groups(profile, false, true).expect("critical damage");
+    assert_eq!(
+        critical
+            .iter()
+            .map(|g| (g.sides, g.count))
+            .collect::<Vec<_>>(),
+        vec![(6, 4), (4, 2)]
+    );
+    assert_eq!(
+        modifiers.iter().map(|m| m.value).collect::<Vec<_>>(),
+        vec![2, 0]
+    );
+    assert_eq!(critical_modifiers, modifiers);
 }

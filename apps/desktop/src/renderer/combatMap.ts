@@ -2,6 +2,7 @@ import { Container, Graphics, Text, WebGLRenderer } from "pixi.js";
 import "pixi.js/unsafe-eval";
 import type { GridPosition } from "../generated/combat/GridPosition";
 import type { MapDefinition } from "../generated/combat/MapDefinition";
+import { cellAtPoint, keyboardStep, PointerRoute, type GridPoint } from "./mapInput";
 
 const CELL_SIZE = 48;
 const MIN_SCALE = 0.4;
@@ -27,11 +28,14 @@ export type MapScene = {
   previewValid: boolean;
   cursor: GridPosition | null;
   dragGhost: GridPosition | null;
+  movementActive: boolean;
 };
 
 export type CombatMapCallbacks = {
   onCellClick: (cell: GridPosition) => void;
   onCellHover: (cell: GridPosition) => void;
+  onKeyboardStep: (delta: GridPosition) => void;
+  onKeyboardSelect: () => void;
   onTokenDrop: (tokenId: string, cell: GridPosition) => void;
   onCancel: () => void;
 };
@@ -53,6 +57,7 @@ const EMPTY_SCENE: MapScene = {
   previewValid: true,
   cursor: null,
   dragGhost: null,
+  movementActive: false,
 };
 
 function parseColor(color: string): number {
@@ -121,30 +126,32 @@ export async function createCombatMap(
   let panning: { pointerId: number; startX: number; startY: number; cameraX: number; cameraY: number; moved: boolean } | null =
     null;
   let draggingToken: { id: string; pointerId: number } | null = null;
+  const pointerRoute = new PointerRoute();
 
   function applyCamera(): void {
     world.scale.set(scale);
     world.position.set(camera.x, camera.y);
   }
 
-  function pointerToCell(event: PointerEvent): GridPosition | null {
+  function pointerToGrid(event: PointerEvent): GridPoint {
     const rect = canvas.getBoundingClientRect();
-    const worldX = (event.clientX - rect.left - camera.x) / scale;
-    const worldY = (event.clientY - rect.top - camera.y) / scale;
-    const x = Math.floor(worldX / CELL_SIZE);
-    const y = Math.floor(worldY / CELL_SIZE);
-    if (!scene.map) {
-      return null;
+    return {
+      x: (event.clientX - rect.left - camera.x) / scale / CELL_SIZE,
+      y: (event.clientY - rect.top - camera.y) / scale / CELL_SIZE,
+    };
+  }
+
+  function pointerToCell(event: PointerEvent): GridPosition | null {
+    return scene.map ? cellAtPoint(pointerToGrid(event), scene.map.grid) : null;
+  }
+
+  function reportPointerMotion(event: PointerEvent): void {
+    if (!scene.map) return;
+    for (const cell of pointerRoute.move(
+      { x: event.clientX, y: event.clientY }, pointerToGrid(event), scene.map.grid, scene.movementActive,
+    )) {
+      callbacks.onCellHover(cell);
     }
-    if (
-      x < 0 ||
-      y < 0 ||
-      x >= scene.map.grid.widthCells ||
-      y >= scene.map.grid.heightCells
-    ) {
-      return null;
-    }
-    return { x, y };
   }
 
   function tokenAt(cell: GridPosition | null): MapToken | null {
@@ -321,6 +328,7 @@ export async function createCombatMap(
     if (destroyed) {
       return;
     }
+    pointerRoute.resetSegment();
     renderer.resize(Math.max(1, host.clientWidth), Math.max(1, host.clientHeight));
     renderer.render(stage);
   }
@@ -329,11 +337,15 @@ export async function createCombatMap(
   resizeObserver.observe(host);
 
   function onPointerDown(event: PointerEvent): void {
+    if (event.button !== 0 || panning || draggingToken) return;
     canvas.focus();
+    pointerRoute.resetSegment();
     const cell = pointerToCell(event);
     const token = tokenAt(cell);
     if (token?.draggable) {
       draggingToken = { id: token.id, pointerId: event.pointerId };
+      callbacks.onCellHover(token.position);
+      pointerRoute.begin({ x: event.clientX, y: event.clientY }, pointerToGrid(event));
       canvas.setPointerCapture(event.pointerId);
       return;
     }
@@ -350,10 +362,7 @@ export async function createCombatMap(
 
   function onPointerMove(event: PointerEvent): void {
     if (draggingToken && draggingToken.pointerId === event.pointerId) {
-      const cell = pointerToCell(event);
-      if (cell) {
-        callbacks.onCellHover(cell);
-      }
+      reportPointerMotion(event);
       return;
     }
     if (panning && panning.pointerId === event.pointerId) {
@@ -368,16 +377,15 @@ export async function createCombatMap(
       renderer.render(stage);
       return;
     }
-    const cell = pointerToCell(event);
-    if (cell) {
-      callbacks.onCellHover(cell);
-    }
+    if (!draggingToken && !panning) reportPointerMotion(event);
   }
 
   function onPointerUp(event: PointerEvent): void {
     if (draggingToken && draggingToken.pointerId === event.pointerId) {
       const token = draggingToken;
+      reportPointerMotion(event);
       draggingToken = null;
+      pointerRoute.resetSegment();
       const cell = pointerToCell(event);
       if (cell) {
         callbacks.onTokenDrop(token.id, cell);
@@ -389,6 +397,7 @@ export async function createCombatMap(
     if (panning && panning.pointerId === event.pointerId) {
       const wasClick = !panning.moved;
       panning = null;
+      pointerRoute.resetSegment();
       if (wasClick) {
         const cell = pointerToCell(event);
         if (cell) {
@@ -398,6 +407,19 @@ export async function createCombatMap(
     }
   }
 
+  function onPointerCancel(event: PointerEvent): void {
+    pointerRoute.resetSegment();
+    if (draggingToken?.pointerId === event.pointerId) {
+      draggingToken = null;
+      callbacks.onCancel();
+    }
+    if (panning?.pointerId === event.pointerId) panning = null;
+  }
+
+  function onPointerLeave(): void {
+    pointerRoute.resetSegment();
+  }
+
   function onWheel(event: WheelEvent): void {
     event.preventDefault();
     const factor = event.deltaY < 0 ? 1.15 : 1 / 1.15;
@@ -405,6 +427,7 @@ export async function createCombatMap(
   }
 
   function zoomAt(factor: number, clientX: number, clientY: number): void {
+    pointerRoute.resetSegment();
     const next = Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale * factor));
     if (next === scale) {
       return;
@@ -420,38 +443,23 @@ export async function createCombatMap(
   }
 
   function onKeyDown(event: KeyboardEvent): void {
-    const map = scene.map;
-    if (!map) {
+    if (!scene.map || event.ctrlKey || event.altKey || event.metaKey) return;
+    const delta = keyboardStep(event.key, event.code);
+    if (delta) {
+      pointerRoute.resetSegment();
+      callbacks.onKeyboardStep(delta);
+      event.preventDefault();
       return;
     }
-    const cursor = scene.cursor ?? { x: 0, y: 0 };
-    const clamp = (cell: GridPosition): GridPosition => ({
-      x: Math.max(0, Math.min(map.grid.widthCells - 1, cell.x)),
-      y: Math.max(0, Math.min(map.grid.heightCells - 1, cell.y)),
-    });
     switch (event.key) {
-      case "ArrowUp":
-        callbacks.onCellHover(clamp({ x: cursor.x, y: cursor.y - 1 }));
-        event.preventDefault();
-        break;
-      case "ArrowDown":
-        callbacks.onCellHover(clamp({ x: cursor.x, y: cursor.y + 1 }));
-        event.preventDefault();
-        break;
-      case "ArrowLeft":
-        callbacks.onCellHover(clamp({ x: cursor.x - 1, y: cursor.y }));
-        event.preventDefault();
-        break;
-      case "ArrowRight":
-        callbacks.onCellHover(clamp({ x: cursor.x + 1, y: cursor.y }));
-        event.preventDefault();
-        break;
       case "Enter":
       case " ":
-        callbacks.onCellClick(cursor);
+        pointerRoute.resetSegment();
+        callbacks.onKeyboardSelect();
         event.preventDefault();
         break;
       case "Escape":
+        pointerRoute.resetSegment();
         callbacks.onCancel();
         event.preventDefault();
         break;
@@ -463,8 +471,6 @@ export async function createCombatMap(
         zoomAt(1 / 1.2, canvas.clientWidth / 2, canvas.clientHeight / 2);
         event.preventDefault();
         break;
-      default:
-        break;
     }
   }
 
@@ -475,6 +481,9 @@ export async function createCombatMap(
   canvas.addEventListener("pointerdown", onPointerDown);
   canvas.addEventListener("pointermove", onPointerMove);
   canvas.addEventListener("pointerup", onPointerUp);
+  canvas.addEventListener("pointercancel", onPointerCancel);
+  canvas.addEventListener("lostpointercapture", onPointerCancel);
+  canvas.addEventListener("pointerleave", onPointerLeave);
   canvas.addEventListener("wheel", onWheel, { passive: false });
   canvas.addEventListener("keydown", onKeyDown);
   canvas.addEventListener("webglcontextlost", onContextLost);
@@ -483,6 +492,9 @@ export async function createCombatMap(
 
   return {
     setScene(nextScene: MapScene): void {
+      if (scene.movementActive !== nextScene.movementActive || scene.map !== nextScene.map) {
+        pointerRoute.resetSegment();
+      }
       scene = nextScene;
       if (!destroyed) {
         redraw();
@@ -495,6 +507,7 @@ export async function createCombatMap(
       zoomAt(factor, canvas.clientWidth / 2, canvas.clientHeight / 2);
     },
     resetCamera(): void {
+      pointerRoute.resetSegment();
       scale = 1;
       camera.x = 24;
       camera.y = 24;
@@ -513,6 +526,9 @@ export async function createCombatMap(
       canvas.removeEventListener("pointerdown", onPointerDown);
       canvas.removeEventListener("pointermove", onPointerMove);
       canvas.removeEventListener("pointerup", onPointerUp);
+      canvas.removeEventListener("pointercancel", onPointerCancel);
+      canvas.removeEventListener("lostpointercapture", onPointerCancel);
+      canvas.removeEventListener("pointerleave", onPointerLeave);
       canvas.removeEventListener("wheel", onWheel);
       canvas.removeEventListener("keydown", onKeyDown);
       canvas.removeEventListener("webglcontextlost", onContextLost);

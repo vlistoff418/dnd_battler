@@ -128,6 +128,7 @@ describe("S0 static Tauri security configuration", () => {
       "combat_ipc::combat_preview_move",
       "combat_ipc::combat_estimate_cover",
       "combat_ipc::combat_valid_targets",
+      "combat_ipc::combat_preview_attack",
       "combat_ipc::combat_submit",
     ]);
     expect(mainSource).not.toMatch(/\.plugin\s*\(/);

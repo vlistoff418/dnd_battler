@@ -7,8 +7,14 @@ use encounter_forge_domain::{GridEdge, GridPosition, MapDefinition, WorldPoint};
 /// "no geometric obstruction detected", never a guaranteed line of sight.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RayObstruction {
-    BlockedCell { cell: GridPosition },
-    Wall { edge: GridEdge },
+    /// Invalid grid or endpoints: the ray cannot establish a clear passage.
+    InvalidInput,
+    BlockedCell {
+        cell: GridPosition,
+    },
+    Wall {
+        edge: GridEdge,
+    },
 }
 
 /// Walks the grid cells a segment passes through (exact integer DDA in
@@ -22,15 +28,21 @@ pub fn ray_obstruction(
     from: WorldPoint,
     to: WorldPoint,
 ) -> Option<RayObstruction> {
+    if map.grid.validate().is_err() {
+        return Some(RayObstruction::InvalidInput);
+    }
     let cell_size_ft = map.grid.cell_size_ft;
     let cell_mft = i64::from(cell_size_ft) * 1000;
     let (x0, y0) = (i64::from(from.x_mft), i64::from(from.y_mft));
     let (x1, y1) = (i64::from(to.x_mft), i64::from(to.y_mft));
+    let start_cell = from.cell(cell_size_ft);
+    let end_cell = to.cell(cell_size_ft);
+    if !map.grid.contains(start_cell) || !map.grid.contains(end_cell) {
+        return Some(RayObstruction::InvalidInput);
+    }
     if (x0, y0) == (x1, y1) {
         return None;
     }
-    let start_cell = from.cell(cell_size_ft);
-    let end_cell = to.cell(cell_size_ft);
     let (dx, dy) = (x1 - x0, y1 - y0);
     let step_x = dx.signum();
     let step_y = dy.signum();
@@ -68,6 +80,14 @@ pub fn ray_obstruction(
     loop {
         if cell == end_cell {
             return None;
+        }
+        // An endpoint exactly on a grid boundary belongs to its floor cell.
+        // Do not cross another edge on an axis that has already reached it.
+        if cell.x == end_cell.x {
+            t_x = None;
+        }
+        if cell.y == end_cell.y {
+            t_y = None;
         }
         let ordering = match (t_x, t_y) {
             (None, None) => return None,

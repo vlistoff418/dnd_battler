@@ -44,6 +44,25 @@ impl Mover {
     }
 }
 
+// Search endpoints must be legal stopping positions. Occupancy excludes
+// the mover itself; intermediate steps may still cross passable creatures.
+fn endable_vertex(
+    map: &MapDefinition,
+    occupancy: &Occupancy,
+    mover: &Mover,
+    anchor: GridPosition,
+) -> bool {
+    if !map.grid.contains_footprint(
+        anchor,
+        mover.footprint.width_cells,
+        mover.footprint.height_cells,
+    ) {
+        return false;
+    }
+    let cells = footprint_cells(anchor, mover.footprint);
+    !cells.iter().any(|cell| map.is_blocked(*cell)) && occupancy.is_endable(&cells)
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StepBlock {
     NotAStep,
@@ -78,15 +97,19 @@ pub fn validate_step(
         return Err(StepBlock::NotAStep);
     }
     let (dx, dy) = (dx as i32, dy as i32);
-    if !map.grid.contains_footprint(
-        from,
-        mover.footprint.width_cells,
-        mover.footprint.height_cells,
-    ) || !map.grid.contains_footprint(
-        to,
-        mover.footprint.width_cells,
-        mover.footprint.height_cells,
-    ) {
+    if map.grid.validate().is_err()
+        || mover.validate().is_err()
+        || !map.grid.contains_footprint(
+            from,
+            mover.footprint.width_cells,
+            mover.footprint.height_cells,
+        )
+        || !map.grid.contains_footprint(
+            to,
+            mover.footprint.width_cells,
+            mover.footprint.height_cells,
+        )
+    {
         return Err(StepBlock::OutOfBounds);
     }
     let source_cells = footprint_cells(from, mover.footprint);
@@ -139,6 +162,12 @@ pub fn validate_step(
             }
         }
     }
+    if source_cells
+        .iter()
+        .any(|cell| occupancy.cell_occupancy(*cell, mover.size) == CellOccupancy::Blocked)
+    {
+        return Err(StepBlock::HostileCreature);
+    }
     let mut difficult = false;
     for cell in target_cells.difference(&source_cells) {
         match occupancy.cell_occupancy(*cell, mover.size) {
@@ -164,6 +193,12 @@ pub fn reachable_cells(
     start: GridPosition,
     budget_ft: u32,
 ) -> BTreeMap<GridPosition, u32> {
+    if map.grid.validate().is_err()
+        || mover.validate().is_err()
+        || !endable_vertex(map, occupancy, mover, start)
+    {
+        return BTreeMap::new();
+    }
     let mut best: BTreeMap<GridPosition, u32> = BTreeMap::new();
     let mut heap: BinaryHeap<Reverse<(u32, GridPosition)>> = BinaryHeap::new();
     best.insert(start, 0);
@@ -210,11 +245,18 @@ pub fn find_path(
     start: GridPosition,
     goal: GridPosition,
 ) -> Option<PathResult> {
-    if !occupancy.endable_anchor(goal, mover.footprint) {
+    if map.grid.validate().is_err()
+        || mover.validate().is_err()
+        || !endable_vertex(map, occupancy, mover, start)
+        || !endable_vertex(map, occupancy, mover, goal)
+    {
         return None;
     }
+    // With a validated 1000x1000 grid of 5-ft cells, even a simple path
+    // visiting every anchor costs at most 10,000,000 ft. Neighbor indices,
+    // cumulative costs and the heuristic therefore fit their integer types.
     let heuristic =
-        |anchor: GridPosition| crate::chebyshev_cells(anchor, goal) * map.grid.cell_size_ft;
+        |anchor: GridPosition| crate::cell_distance_ft(anchor, goal, map.grid.cell_size_ft);
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     struct Node {
         estimate: u32,
@@ -300,6 +342,7 @@ pub enum PathRejection {
     StepBlocked { index: usize },
     StepWall { index: usize },
     StepHostileCreature { index: usize },
+    StartOccupied,
     EndOccupied,
     ArithmeticOverflow,
 }
@@ -331,6 +374,19 @@ pub fn validate_path(
 ) -> Result<ValidatedPath, PathRejection> {
     if path.is_empty() {
         return Err(PathRejection::EmptyPath);
+    }
+    if map.grid.validate().is_err()
+        || mover.validate().is_err()
+        || !map.grid.contains_footprint(
+            start,
+            mover.footprint.width_cells,
+            mover.footprint.height_cells,
+        )
+    {
+        return Err(PathRejection::StepOutOfBounds { index: 0 });
+    }
+    if !occupancy.endable_anchor(start, mover.footprint) {
+        return Err(PathRejection::StartOccupied);
     }
     let mut steps = Vec::with_capacity(path.len());
     let mut total: u64 = 0;

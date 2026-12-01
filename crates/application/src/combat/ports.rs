@@ -2,9 +2,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use encounter_forge_combat_engine::{
     CombatEvent, CombatSnapshot, CommandEnvelope, CommandOutcome, DecisionContext, EncounterState,
-    PendingResolution,
+    PendingResolution, reduce,
 };
-use encounter_forge_domain::{CommandId, DecisionId, EncounterId, Revision};
+use encounter_forge_domain::{CommandId, DecisionId, EncounterId, EventSequence, Revision};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -68,16 +68,22 @@ pub struct CommitBatch {
     pub receipt: CommandReceipt,
 }
 
-/// Port-level commit invariants shared by every repository implementation:
-/// the batch must extend the loaded record by exactly one revision with a
-/// continuous, non-empty event sequence and a matching receipt. Repositories
-/// validate before persisting so a rejected batch never reaches storage.
-pub fn validate_commit(current: &EncounterRecord, batch: &CommitBatch) -> Result<(), &'static str> {
-    if current.state.revision() != batch.expected_revision {
-        return Err("stale repository revision");
-    }
-    if current.receipts.contains_key(&batch.receipt.command_id) {
-        return Err("duplicate command receipt");
+/// Projection and single idempotency receipt needed by a command, without
+/// cloning or decoding its entire encounter history.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CommandContext {
+    pub state: EncounterState,
+    pub receipt: Option<CommandReceipt>,
+}
+
+/// Shared batch validation, independent of how the repository checks unique
+/// historical event IDs and command receipts.
+pub fn validate_commit_facts(
+    current: &EncounterState,
+    batch: &CommitBatch,
+) -> Result<(), &'static str> {
+    if current.id() != batch.state.id() || current.revision() != batch.expected_revision {
+        return Err("stale repository revision or wrong encounter");
     }
     let committed_revision = batch
         .expected_revision
@@ -89,12 +95,9 @@ pub fn validate_commit(current: &EncounterRecord, batch: &CommitBatch) -> Result
     {
         return Err("inconsistent commit revision or empty event batch");
     }
-    let mut event_ids = current
-        .events
-        .iter()
-        .map(|event| event.metadata.event_id.clone())
-        .collect::<BTreeSet<_>>();
-    let mut sequence = current.state.last_sequence();
+    let mut event_ids = BTreeSet::new();
+    let mut sequence = current.last_sequence();
+    let mut replayed = current.clone();
     for event in &batch.events {
         sequence = sequence
             .checked_next()
@@ -102,13 +105,38 @@ pub fn validate_commit(current: &EncounterRecord, batch: &CommitBatch) -> Result
         if event.metadata.sequence != sequence
             || event.metadata.revision != committed_revision
             || event.metadata.command_id != batch.receipt.command_id
-            || !event_ids.insert(event.metadata.event_id.clone())
+            || !event_ids.insert(&event.metadata.event_id)
         {
             return Err("invalid or duplicate event in commit batch");
         }
+        reduce(&mut replayed, event.clone()).map_err(|_| "invalid event in commit batch")?;
     }
-    if batch.receipt.events != batch.events || batch.receipt.pending != batch.state.pending() {
-        return Err("receipt does not match the committed batch");
+    if replayed != batch.state
+        || batch.receipt.events != batch.events
+        || batch.receipt.pending != batch.state.pending()
+    {
+        return Err("projection or receipt does not match the committed batch");
+    }
+    Ok(())
+}
+
+/// Full-record adapter used by repositories that already hold their history.
+pub fn validate_commit(current: &EncounterRecord, batch: &CommitBatch) -> Result<(), &'static str> {
+    validate_commit_facts(&current.state, batch)?;
+    if current.receipts.contains_key(&batch.receipt.command_id) {
+        return Err("duplicate command receipt");
+    }
+    let event_ids = current
+        .events
+        .iter()
+        .map(|event| &event.metadata.event_id)
+        .collect::<BTreeSet<_>>();
+    if batch
+        .events
+        .iter()
+        .any(|event| event_ids.contains(&event.metadata.event_id))
+    {
+        return Err("duplicate historical event ID");
     }
     Ok(())
 }
@@ -123,6 +151,36 @@ pub trait CombatRepository {
     fn create(&mut self, record: EncounterRecord) -> Result<(), Self::Error>;
 
     fn load(&self, encounter: &EncounterId) -> Result<Option<EncounterRecord>, Self::Error>;
+
+    fn load_state(&self, encounter: &EncounterId) -> Result<Option<EncounterState>, Self::Error> {
+        Ok(self.load(encounter)?.map(|record| record.state))
+    }
+
+    fn load_command_context(
+        &self,
+        encounter: &EncounterId,
+        command: &CommandId,
+    ) -> Result<Option<CommandContext>, Self::Error> {
+        Ok(self.load(encounter)?.map(|record| CommandContext {
+            state: record.state,
+            receipt: record.receipts.get(command).cloned(),
+        }))
+    }
+
+    fn load_events_after(
+        &self,
+        encounter: &EncounterId,
+        after: EventSequence,
+    ) -> Result<Option<Vec<CombatEvent>>, Self::Error> {
+        Ok(self.load(encounter)?.map(|record| {
+            record
+                .events
+                .into_iter()
+                .filter(|event| event.metadata.sequence > after)
+                .collect()
+        }))
+    }
+
     fn commit(&mut self, batch: CommitBatch) -> Result<(), Self::Error>;
 }
 
@@ -132,6 +190,18 @@ pub trait CombatReadPort {
     /// Committed event journal in sequence order; backs the combat log and
     /// is required after a reopen because subscriptions can miss events.
     fn events(&self, encounter: &EncounterId) -> Result<Vec<CombatEvent>, QueryError>;
+
+    fn events_after(
+        &self,
+        encounter: &EncounterId,
+        after: EventSequence,
+    ) -> Result<Vec<CombatEvent>, QueryError> {
+        Ok(self
+            .events(encounter)?
+            .into_iter()
+            .filter(|event| event.metadata.sequence > after)
+            .collect())
+    }
 
     fn decision_context(
         &self,
@@ -148,6 +218,9 @@ pub trait CombatReadPort {
     fn estimate_cover(&self, query: &CoverQuery) -> Result<CoverEstimate, QueryError>;
 
     fn valid_targets(&self, query: &TargetQuery) -> Result<TargetOptions, QueryError>;
+
+    /// The attack envelope is planned only; no facts or costs are committed.
+    fn preview_attack(&self, command: &CommandEnvelope) -> Result<PendingResolution, QueryError>;
 }
 
 pub trait CombatCommandPort {
@@ -236,9 +309,17 @@ impl CombatRepository for InMemoryCombatRepository {
 
     fn create(&mut self, record: EncounterRecord) -> Result<(), Self::Error> {
         let id = record.state.id().clone();
-        if self.records.insert(id, record).is_some() {
+        if self.records.contains_key(&id) {
             return Err("duplicate encounter ID");
         }
+        if record.state.revision() != Revision::ZERO
+            || record.state.last_sequence() != EventSequence::ZERO
+            || !record.events.is_empty()
+            || !record.receipts.is_empty()
+        {
+            return Err("a new encounter must not carry facts");
+        }
+        self.records.insert(id, record);
         Ok(())
     }
 
@@ -246,16 +327,51 @@ impl CombatRepository for InMemoryCombatRepository {
         Ok(self.records.get(encounter).cloned())
     }
 
+    fn load_state(&self, encounter: &EncounterId) -> Result<Option<EncounterState>, Self::Error> {
+        Ok(self
+            .records
+            .get(encounter)
+            .map(|record| record.state.clone()))
+    }
+
+    fn load_command_context(
+        &self,
+        encounter: &EncounterId,
+        command: &CommandId,
+    ) -> Result<Option<CommandContext>, Self::Error> {
+        Ok(self.records.get(encounter).map(|record| CommandContext {
+            state: record.state.clone(),
+            receipt: record.receipts.get(command).cloned(),
+        }))
+    }
+
+    fn load_events_after(
+        &self,
+        encounter: &EncounterId,
+        after: EventSequence,
+    ) -> Result<Option<Vec<CombatEvent>>, Self::Error> {
+        Ok(self.records.get(encounter).map(|record| {
+            record
+                .events
+                .iter()
+                .filter(|event| event.metadata.sequence > after)
+                .cloned()
+                .collect()
+        }))
+    }
+
     fn commit(&mut self, batch: CommitBatch) -> Result<(), Self::Error> {
         let id = batch.state.id().clone();
-        let current = self.records.get(&id).ok_or("encounter does not exist")?;
+        let current = self
+            .records
+            .get_mut(&id)
+            .ok_or("encounter does not exist")?;
         validate_commit(current, &batch)?;
-        let mut next = current.clone();
-        next.state = batch.state;
-        next.events.extend(batch.events);
-        next.receipts
+        current.state = batch.state;
+        current.events.extend(batch.events);
+        current
+            .receipts
             .insert(batch.receipt.command_id.clone(), batch.receipt);
-        self.records.insert(id, next);
         Ok(())
     }
 }

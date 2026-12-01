@@ -6,7 +6,7 @@ Status vocabulary: `NOT_STARTED`, `IN_PROGRESS`, `DONE`, `BLOCKED`, `ACCEPTED_WI
 
 ## Current state
 
-**S0-001 — ACCEPTED_WITH_LIMITATIONS** (operator-approved revised acceptance, 2026-11-29; published commit `f32d00b`). ADR-001 accepted. **S1-001 — DONE**; **S1-002 — DONE** (headless dice/initiative/turns, 2026-11-29). **S2-001 — DONE** (headless map/movement, 2026-11-30). **S2-002 — DONE** (headless weapon attacks and typed damage, 2026-11-30). **Next: S2-003.** Attack sequences, durable combat journal and all UI are not implemented; all 40 original acceptance scenarios remain NOT_VERIFIED.
+**S0-001 — ACCEPTED_WITH_LIMITATIONS** (operator-approved revised acceptance, 2026-11-29; published commit `f32d00b`). ADR-001 accepted. **S1-001 — DONE**; **S1-002 — DONE** (headless dice/initiative/turns, 2026-11-29). **S2-001 — DONE** (headless map/movement, 2026-11-30). **S2-002 — DONE** (headless weapon attacks and typed damage, 2026-11-30). **S2-003 — DONE** (vertical UI and basic durable combat journal, 2026-11-30). **S2-004 — DONE** (targeted stabilization; full CI success reported by the operator, 2026-12-01). **Next: S3-001.** Attack sequences are not implemented. All 40 original acceptance scenarios remain NOT_VERIFIED.
 
 S0 operator-provided evidence: workspace/headless Rust 21/21, frontend 7/7, native IPC 10/10, drift 12/12, frozen lockfile, typecheck/lint/fmt/Clippy/build and native Release succeeded. SQLite 7/7, version 3.54.1, WAL/FULL/FK and timeout 5000 ms verified on reopen, real deferred-FK COMMIT error 787 and rollback/no false ACK verified. Native Windows 11 Pro x64 build 26300, Ryzen 5 7500F, 31.61 GB RAM, RTX 4060 Ti driver 32.0.16.1088; WebView2 158.0.4370.33 path-derived inventory. WebGL 2 via ANGLE/D3D11, max texture 16384, DPR 1, 100×100/100 tokens, resize/remount and save/close/relaunch/load reported; keyboard operation reported. Release CSP `REJECTED_BY_CSP`; navigation/new-window denial tested in Dev. Final reported executable SHA-256 `3C97A16E1377EB43DE34A5DB9891C6877A9F99680E149941D36D4079A802FA17`.
 
@@ -84,9 +84,22 @@ Setup and combat views, tokens, initiative/actions, drag preview, roll dialogs, 
 - Evidence (2026-11-30): ts-rs 12 publishes 170 combat TS DTOs to `apps/desktop/src/generated/combat/` (drift gate covers 193 files); application port extensions (`CombatRepository::create`, shared `validate_commit`, read-port `events`, `EncounterSummary`); built-in demo content (`application::demo`: SRD 5.1 goblin CC-BY-4.0, original CC0 hero, 12×12 demo map); canonical ui-round fixture (19 commands → revision 19, round 2, hash `4be3bdcf352a357c…`) in `packages/contracts/combat/v1/fixtures/ui-round-*.json`. `persistence-sqlite` combat store (`combat_encounters/combat_events/combat_receipts`, WAL/FULL/FK/busy-5000, guarded single-transaction commit) with 6 integration tests: pragma diagnostics, create/load roundtrip, SQLite-vs-memory gateway fact equality, drop/reopen snapshot+journal equality, idempotent receipt replay after restart, stale-revision rejection without mutation, unsupported schema version. Desktop `combat_ipc` session (SQLite store, `OsDiceProvider` rejection-sampled OS dice, `RandomEventIds` via getrandom, single `local-operator` human policy, Mutex + spawn_blocking) with 12 typed `combat_*` commands; its integration test replays the ui-round fixture and asserts snapshot/journal payload equality plus reopen and receipt replay. React/Pixi UI: encounter list with create/reopen, phase-driven setup/combat views (add participants, demo map, click/keyboard placement, auto initiative, start), tokens with HP bars, legal-actions panel, reachable-cell highlight, drag/keyboard path drawing with pure `preview_move` cost preview, attack target selection, roll/decision modal dialogs (auto dice or recorded manual faces), localized combat log from the committed journal only, RU/EN dictionary, visible focus, keyboard cursor with Enter/Escape, aria-live status, no network/plugins/dialog plugins. Vitest rebuilds the 19 ui-round envelopes field-for-field from the UI command builder and checks their IPC JSON round trip (7 tests with the security config suite). The S0 spike UI was replaced (S0 evidence stays recorded in S0 entries; `s0_*` IPC commands remain registered). Full verification: fmt, Clippy `--all-targets -D warnings`, 99 workspace tests, S0 drift (12 files), combat drift (193 files), pnpm lint/typecheck/test/build.
 - Remaining: AT-01/AT-07/AT-30/AT-35 stay NOT_VERIFIED — their complete original scenarios include interactive UI paths (map import/calibration/zoom independence, ManualTotal clarification prompt, full headless-vs-UI fixture equality, offline/keyboard/200% zoom audit) that this slice covers only partially (ui-round headless/UI snapshot+events equality for AT-30; keyboard/aria-live/local-only base for AT-35). Native Tauri WebView smoke (real GPU + window) NOT_VERIFIED: only the native Rust session stack (SQLite, OS dice, IPC composition) was executed; WebView rendering was not. Drag preview is path-append based (no pathfinding in TS by design); no decision dialogs beyond choices/decline; `estimate_cover` IPC is wired but has no UI surface yet.
 
+### S2-004 — Targeted stabilization
+
+**DONE** · Depends on: S2-003
+
+Stabilize weapon attack source aggregation and explicit Finesse choices, harden spatial API inputs and arithmetic, add targeted regressions, and run the existing check suite in pinned Windows CI. No attack sequence changes, profiling-free optimization, public DTO changes or new acceptance claims.
+
+- Spec: 4.2, 4.4–4.6, 7.2, 8.1, 13–14; requirements: MAP-02…08, ROLL-02, ATK-01.
+- Changes: long range contributes disadvantage before cancellation; explicit Finesse choice is STR/DEX only, leaving fixed and explicitly derived models intact. Movement validates grids (5 ft, 1–1000 cells/side), mover footprints (1–32 cells/side), start and goal positions; invalid search endpoints produce no result, invalid explicit paths reject. Pass-through and deterministic path selection are retained. General geometry uses the domain map size bound, checked or saturating arithmetic, and rejects invalid area/ray inputs; ambiguous cover stays `Unknown`. Added internal `PathRejection::StartOccupied` and `RayObstruction::InvalidInput` to report invalid input without changing serialized DTOs or rejection codes.
+- Regression cases: `crates/application/tests/combat_attacks.rs` and `crates/spatial/tests/geometry.rs` cover normal/long range combinations and boundaries, allowed/forbidden Finesse choices, fixed/derived bonuses, unchanged state on rejected commands, invalid footprints/grids/endpoints, zero-length searches, coordinate extremes, area and cover validation, and an exact-boundary ray termination case. Existing tests remain intact.
+- CI: `.github/workflows/checks.yml` runs all README workspace/headless/contract/SQLite/frontend commands on `windows-2022`, with Rust 1.100.0, Node 24.18.1, pnpm 11.23.0 and frozen/locked dependencies. Native UI/GPU and release packaging are not implied by hosted checks.
+- Evidence (2026-12-01): implementation and regression sources prepared; Git patch application, whitespace and workflow/command inventory checked locally. Rust commands blocked (no cargo/rustc/rustfmt in the Linux environment); Node is 22.16.0 instead of 24.18.1; fetching pinned pnpm fails with DNS EAI_AGAIN. The first hosted CI run reported 48/48 frontend tests passing and failed at rustfmt. After formatting was corrected, the operator reported that the full workflow passed. Completion is based on that report: targeted regressions are included in workspace/headless tests, and CI includes frontend, workspace/headless, both contract drift checks and SQLite diagnostics. Successful run URL, commit SHA and detailed logs were not supplied; no independent rerun was performed. No AT status changed. S3-001 is next.
+- Remaining: replay of historical events accepted by the former erroneous attack rules may reject on reducer revalidation; no compatibility migration is included. Full EncounterState invariant validation is S3-002; property-based testing S3-003; fault injection, fuzzing and load testing S5. Review authorization and duplicate command receipt reissue before multiple controllers. No read-model, canonical-hash or pathfinding optimization without profiling.
+
 ### S3-001 — Attack sequences and action economy
 
-**NOT_STARTED** · Depends on: S2-003
+**NOT_STARTED** · Depends on: S2-004
 
 P0 action grants, standard actions, Extra Attack, Multiattack, two-weapon, assisted grapple/shove and movement between attacks; full P1 grapple deferred.
 
@@ -103,6 +116,7 @@ Typed reaction windows, OA movement interruption, actor vs active turn, guard/re
 - Spec: 4.4, 6.6, 7.3, 13.4; requirements: COM-06, ROLL-03, ARCH-04, MAP-02…06.
 - Acceptance links: AT-05, AT-10, AT-27.
 - Task checks: Test before-step reaction, death stops path, disengage, duplicate/stale decision.
+- Deferred from S2-004: validate EncounterState invariants and transitions during interruptible action resolution.
 
 ### S3-003 — Damage, life state and conditions
 
@@ -113,6 +127,7 @@ P0 damage defenses/temp HP, death saves and life state, all typed standard condi
 - Spec: 8.4–8.6, 5.3; requirements: DMG-01, DMG-02, COND-01.
 - Acceptance links: AT-08, AT-21, AT-25.
 - Task checks: Typed damage rounding, death-save natural faces, independent condition sources and life state tests.
+- Deferred from S2-004: property-based tests of core combat invariants.
 
 ### S4-001 — Resource model and class basics
 
@@ -163,6 +178,7 @@ Transactional journal/receipts, branches, snapshots, persisted decisions, undo/r
 - Spec: 13.2–13.4, 14.1–14.5, 15.2; requirements: ARCH-02, ARCH-04, STORE-01, STORE-02, STORE-03, STORE-04, NFR-02.
 - Acceptance links: AT-27, AT-28, AT-29, AT-32, AT-33.
 - Task checks: Crash after ACK and pending reopen, same rolls redo, corrupt/unsafe import rejection, migration/backup evidence.
+- Deferred from S2-004 to S5: fault injection, fuzzing and load tests; consider historical invalid attack event compatibility when implementing durable replay/import. Before introducing multiple controllers, review authorization and duplicate command receipt reissue policy.
 
 ### S6-001 — MVP acceptance and Windows packaging
 

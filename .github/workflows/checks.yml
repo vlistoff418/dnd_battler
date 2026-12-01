@@ -1,0 +1,60 @@
+name: Project checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-checks:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/setup-node@v4.4.0
+        with:
+          node-version: '24.18.1'
+      - name: Install pinned tools
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal --component clippy --component rustfmt --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm.cmd install --global pnpm@11.23.0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((node --version) -ne 'v24.18.1') { throw 'Unexpected Node.js version' }
+          if ((pnpm.cmd --version) -ne '11.23.0') { throw 'Unexpected pnpm version' }
+          if ((rustc --version) -notmatch '^rustc 1\.100\.0 ') { throw 'Unexpected Rust version' }
+      - name: Frozen frontend install
+        run: pnpm.cmd install --frozen-lockfile
+      - name: Frontend lint
+        run: pnpm.cmd --filter @encounter-forge/desktop lint
+      - name: Frontend typecheck
+        run: pnpm.cmd --filter @encounter-forge/desktop typecheck
+      - name: Frontend tests
+        run: pnpm.cmd --filter @encounter-forge/desktop test
+      # Tauri's build context consumes the generated frontend dist.
+      - name: Frontend build
+        run: pnpm.cmd --filter @encounter-forge/desktop build
+      - name: Rust format
+        run: cargo fmt --all -- --check
+      - name: Workspace Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Workspace tests
+        run: cargo test --workspace --locked
+      - name: Workspace build
+        run: cargo build --workspace --locked
+      - name: Headless tests
+        run: cargo test -p encounter-forge-domain -p encounter-forge-spatial -p encounter-forge-combat-engine -p encounter-forge-application -p encounter-forge-test-support -p encounter-forge-persistence-sqlite --locked
+      - name: Headless Clippy
+        run: cargo clippy -p encounter-forge-domain -p encounter-forge-spatial -p encounter-forge-combat-engine -p encounter-forge-application -p encounter-forge-test-support -p encounter-forge-persistence-sqlite --all-targets --locked -- -D warnings
+      - name: S0 contract drift
+        run: cargo run -p encounter-forge-application --bin export-s0-contracts --locked -- --check
+      - name: Combat contract drift
+        run: cargo run -p encounter-forge-application --bin export-combat-contracts --locked -- --check
+      - name: SQLite persistence diagnostics
+        run: cargo test -p encounter-forge-persistence-sqlite --test s0_sqlite --locked -- --nocapture

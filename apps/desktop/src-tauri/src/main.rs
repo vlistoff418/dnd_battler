@@ -51,6 +51,7 @@ fn main() {
             combat_ipc::combat_preview_move,
             combat_ipc::combat_estimate_cover,
             combat_ipc::combat_valid_targets,
+            combat_ipc::combat_preview_attack,
             combat_ipc::combat_submit,
         ])
         .run(tauri::generate_context!())
